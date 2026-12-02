@@ -1,0 +1,8 @@
+{
+	"id": "plain-question",
+	"prompt": "what does git rebase do",
+	"setup": "none",
+	"expectReads": [],
+	"forbidReads": ["skill://ulw", "skill://ulw/"],
+	"timeoutSec": 300
+}

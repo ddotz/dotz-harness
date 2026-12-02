@@ -1,0 +1,49 @@
+{
+  "harness-foundation": {
+    "SessionStart": [
+      {
+        "type": "command",
+        "command": "bun ./hooks/session-start.ts",
+        "timeout": 15
+      }
+    ],
+    "PreToolUse": [
+      {
+        "matcher": "*",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bun ./hooks/pre-tool-use.ts",
+            "timeout": 15
+          }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "*",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bun ./hooks/post-tool-use.ts",
+            "timeout": 15
+          }
+        ]
+      }
+    ],
+    "PreInvocation": [
+      {
+        "type": "command",
+        "command": "bun ./hooks/pre-invocation.ts",
+        "timeout": 10
+      }
+    ],
+    "Stop": [
+      {
+        "type": "command",
+        "command": "bun ./hooks/stop.ts",
+        "timeout": 90
+      }
+    ]
+  }
+}

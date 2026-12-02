@@ -1,0 +1,11 @@
+{
+  "argv": [
+    "ovnfs",
+    "rm",
+    "--sticky-snapshots",
+    "lfx-1"
+  ],
+  "exit": 0,
+  "stdout": "",
+  "stderr": "removed lfx-1; snapshots retained\n"
+}

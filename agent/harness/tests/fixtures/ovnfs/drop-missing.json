@@ -1,0 +1,10 @@
+{
+  "argv": [
+    "ovnfs",
+    "drop",
+    "s999"
+  ],
+  "exit": 1,
+  "stdout": "",
+  "stderr": "not_found: no snapshot s999\n"
+}

@@ -1,0 +1,17 @@
+id: notify-message-not-literal
+valid:
+  - 'notify(ctx, say({ en: "a", ko: "b" }), "info");'
+  - 'ctx.ui.notify(say({ en: `a ${x}`, ko: `b ${x}` }), "warning");'
+  - 'ctx.ui?.notify?.(text, "info");'
+  - 'ctx.ui?.notify(report.text, "warning");'
+  - 'notify(ctx, notice, "warning");'
+  - 'log("plain text");'
+  - 'other.send("plain text", "info");'
+invalid:
+  - 'notify(ctx, "done-gate: text", "warning");'
+  - 'notify(ctx, `done-gate: ${name}`, "info");'
+  - 'ctx.ui.notify("text", "info");'
+  - 'ctx.ui.notify(`text ${name}`, "info");'
+  - 'ctx.ui?.notify("text", "info");'
+  - 'ctx.ui?.notify?.("text", "info");'
+  - 'ui.notify?.(`text ${name}`, "warning");'

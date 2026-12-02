@@ -1,0 +1,11 @@
+{
+  "argv": [
+    "ovnfs",
+    "land",
+    "--json",
+    "hfx-u1-p"
+  ],
+  "exit": 0,
+  "stdout": "{\"source\":\"/private/tmp/hfx-u1-AeebRJ/src\",\"applied\":[],\"merged\":[],\"conflicts\":[],\"branch\":\"main\",\"commit\":\"6ff48b1e2772aecf8d590310c2f6eec1aaa89f51\",\"old\":\"6ff48b1e2772aecf8d590310c2f6eec1aaa89f51\"}\n",
+  "stderr": ""
+}

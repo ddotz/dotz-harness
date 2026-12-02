@@ -1,0 +1,4 @@
+#!/bin/sh
+# The commit hook runs the fast set only; a push runs every test, so a change that breaks a slow test does not leave the machine.
+root=$(git rev-parse --show-toplevel) || exit 1
+cd "$root/agent/harness" && bun run typecheck && bun run test

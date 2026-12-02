@@ -1,0 +1,10 @@
+{
+  "argv": [
+    "ovnfs",
+    "ls",
+    "--json"
+  ],
+  "exit": 0,
+  "stdout": "{\"checkouts\":[{\"name\":\"main-lfx-2\",\"path\":\"/Users/you/checkouts/main-lfx-2\",\"source\":\"/private/tmp/lfx/proj\",\"base\":\"b_aaaaaaaaaaaa\",\"git\":true,\"dirty\":false,\"created\":\"2026-11-23T09:11:41.536113Z\",\"touched\":\"2026-11-23T09:11:41.536113Z\"}],\"snapshots\":[{\"id\":\"s11\",\"checkout\":\"omp-breakreviewer-1d78d6\",\"created\":\"2026-11-23T06:43:07.341807Z\",\"tree\":\"dda3652d5a4603612ba67f0bf7cccd7319a3b857\"},{\"id\":\"s82\",\"checkout\":\"lfx-1\",\"label\":\"main-checkout recreate\",\"created\":\"2026-11-23T09:11:09.660938Z\",\"tree\":\"08585692ce06452da6f82ae66b90d98b55536fca\",\"orphan\":true}]}\n",
+  "stderr": ""
+}

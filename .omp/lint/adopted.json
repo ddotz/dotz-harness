@@ -1,0 +1,5 @@
+[
+  "extensions-no-process-exit",
+  "extensions-no-test-imports",
+  "notify-message-not-literal"
+]

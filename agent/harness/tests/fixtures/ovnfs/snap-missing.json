@@ -1,0 +1,13 @@
+{
+  "argv": [
+    "ovnfs",
+    "snap",
+    "nosuch",
+    "-m",
+    "main-checkout recreate",
+    "--json"
+  ],
+  "exit": 1,
+  "stdout": "",
+  "stderr": "not_found: no checkout nosuch\n"
+}

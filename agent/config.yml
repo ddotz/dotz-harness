@@ -1,0 +1,90 @@
+modelRoles:
+  default: anthropic/claude-opus-5-5:medium
+  slow: anthropic/claude-opus-5-5:high
+  plan: anthropic/claude-mythos-5-2:high
+  deep: anthropic/claude-mythos-5-2:max
+  task: anthropic/claude-sonnet-5-5:high
+  smol: anthropic/claude-sonnet-5-5:high
+  commit: anthropic/claude-sonnet-5-5:medium
+  memory: anthropic/claude-sonnet-5-5:medium
+  tiny: anthropic/claude-haiku-5-5:low
+  judge: anthropic/claude-sonnet-5-5:low
+symbolPreset: nerd
+composer:
+  shape: claude
+theme:
+  dark: titanium
+  light: light
+setupVersion: 3
+retry:
+  fallbackChains:
+    web:
+      - web/parallel
+      - web/duckduckgo
+      - web/firecrawl
+  waitForUsageReset: true
+defaultThinkingLevel: medium
+startup:
+  quiet: true
+secrets:
+  enabled: true
+steeringMode: all
+hideThinkingBlock: true
+memory:
+  backend: mnemopi
+mnemopi:
+  llmMode: smol
+  embeddingVariant: multilingual
+  scoping: per-project-tagged
+task:
+  showResolvedModelBadge: true
+  maxConcurrency: 8
+  isolation:
+    enabled: true
+    apply: false
+  completionProbe: false
+  softRequestBudget: 500
+  maxRecursionDepth: 1
+  agentModelOverrides:
+    sonic: "@smol"
+    scout: "@smol"
+    reviewer: "@slow"
+    security-reviewer: "@slow"
+  agentCompactionThresholdOverrides:
+    task: 400000
+    sonic: 400000
+    scout: 400000
+    reviewer: 400000
+    security-reviewer: 400000
+  speculativeLaunch: false
+  maxRuntimeMs: 7200000
+  enableEffort: true
+  maxEffort: xhigh
+  perCallModel: on
+display:
+  cacheMissMarker: true
+  showTokenUsage: true
+extensionRenderers:
+  assistantText: true
+providers:
+  cacheRetention: long
+compaction:
+  idleEnabled: true
+  idleTimeoutSeconds: 3240
+  thresholdTokens: 400000
+  modelThresholds:
+    anthropic/claude-opus-5-5: f400000
+    anthropic/claude-sonnet-5-5: f400000
+    anthropic/claude-fable-5-2: f500000
+    anthropic/claude-mythos-5-2: f500000
+skills:
+  enableClaudeUser: false
+  enableAgentsUser: false
+advisor:
+  enabled: false
+cycleOrder:
+  - smol
+  - default
+  - slow
+  - plan
+  - deep

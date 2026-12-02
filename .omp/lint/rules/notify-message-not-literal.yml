@@ -1,0 +1,25 @@
+id: notify-message-not-literal
+language: TypeScript
+severity: error
+message: A notice the user sees may not be a string or template literal; wrap it in say({ en, ko }) from harness/notice.ts so it follows the machine's notice language.
+files:
+  - "agent/extensions/*.ts"
+  - "agent/harness/**/*.ts"
+ignores:
+  - "agent/harness/tests/**"
+  - "agent/harness/node_modules/**"
+rule:
+  any:
+    - pattern: notify($CTX, $MESSAGE, $$$REST)
+    - pattern: $UI.notify($MESSAGE, $$$REST)
+    - pattern: $UI?.notify($MESSAGE, $$$REST)
+    - pattern: $UI.notify?.($MESSAGE, $$$REST)
+    - pattern: $UI?.notify?.($MESSAGE, $$$REST)
+constraints:
+  MESSAGE:
+    any:
+      - kind: string
+      - kind: template_string
+metadata:
+  kind: banned-api
+  origin: every notice the user sees follows the notice language, rule-coverage.md row 55

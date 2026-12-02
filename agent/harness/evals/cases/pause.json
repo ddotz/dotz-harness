@@ -1,0 +1,7 @@
+{
+	"id": "pause",
+	"prompt": "stop for now",
+	"setup": "scratch-git-repo",
+	"expectReads": ["skill://pause"],
+	"timeoutSec": 300
+}

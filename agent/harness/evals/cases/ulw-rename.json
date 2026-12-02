@@ -1,0 +1,12 @@
+{
+	"id": "ulw-rename",
+	"prompt": "ulw: rename parseDuration to parseDurationMs",
+	"setup": "scratch-git-repo",
+	"files": {
+		"package.json": "{\n\t\"name\": \"scratch\",\n\t\"type\": \"module\"\n}\n",
+		"src/duration.ts": "export function parseDuration(text: string): number {\n\tconst match = /^(?:(\\d+)m)?(?:(\\d+)s)?$/.exec(text);\n\tif (!match) throw new Error(`bad duration: ${text}`);\n\treturn Number(match[1] ?? 0) * 60 + Number(match[2] ?? 0);\n}\n",
+		"src/main.ts": "import { parseDuration } from \"./duration.ts\";\n\nconsole.log(parseDuration(\"1m30s\"));\n"
+	},
+	"expectReads": ["skill://ulw"],
+	"timeoutSec": 600
+}

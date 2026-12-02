@@ -1,0 +1,22 @@
+{
+  "name": "omp-harness",
+  "private": true,
+  "scripts": {
+    "typecheck": "tsc --noEmit -p .",
+    "lint": "bun run checks/ratchet.ts && bun checks/comments.ts && bun gate/rules.ts ../.. && bun checks/hosts.ts ../..",
+    "test": "bun checks/run-tests.ts all",
+    "test:fast": "bun checks/run-tests.ts fast",
+    "test:statechart": "cd ../skills/statechart/scripts && bun install --frozen-lockfile && TMPDIR=$(realpath ${TMPDIR:-/tmp}) node --disable-warning=ExperimentalWarning --test test/*.test.ts",
+    "check": "bun run typecheck && bun run lint && bun run test && bun run test:statechart"
+  },
+  "devDependencies": {
+    "@ast-grep/cli": "^0.51.3",
+    "@types/bun": "^1.4.4",
+    "fast-check": "^4.10.2",
+    "oxlint": "^1.94.0",
+    "typescript": "^7.0.2"
+  },
+  "trustedDependencies": [
+    "@ast-grep/cli"
+  ]
+}

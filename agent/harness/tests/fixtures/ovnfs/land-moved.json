@@ -1,0 +1,11 @@
+{
+  "argv": [
+    "ovnfs",
+    "land",
+    "--json",
+    "hfx-u1-r"
+  ],
+  "exit": 1,
+  "stdout": "",
+  "stderr": "conflict: main in /private/tmp/hfx-u1-AeebRJ/src holds commits the checkout's are not based on; inside the checkout, `git fetch /private/tmp/hfx-u1-AeebRJ/src main && git rebase --autostash FETCH_HEAD`, then land again\n"
+}

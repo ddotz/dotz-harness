@@ -1,0 +1,11 @@
+id: extensions-no-process-exit
+language: TypeScript
+severity: error
+message: process.exit in an extension kills the host omp session; return from the handler or throw instead.
+files:
+  - "agent/extensions/*.ts"
+rule:
+  pattern: process.exit($$$ARGS)
+metadata:
+  kind: banned-api
+  origin: preventive

@@ -1,0 +1,8 @@
+#!/bin/sh
+# Test-size ratchet: a commit that raises the harness test line count must say which bug the new test catches. Enable with:
+#   git config core.hooksPath hooks
+root=$(git rev-parse --show-toplevel) || exit 1
+if ! git diff --cached --name-only | grep -q '^agent/harness/tests/'; then
+	exit 0
+fi
+exec bun "$root/agent/harness/checks/test-ratchet.ts" --check "$1"

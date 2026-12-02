@@ -1,0 +1,11 @@
+{
+  "name": "harness-foundation",
+  "displayName": "Harness Foundation",
+  "version": "1.0.0",
+  "description": "Coding harness: core rules, skills, review subagents, PreToolUse safety/loop/brief guards, real-time edit feedback, and Stop done-gate.",
+  "suggestedPrompts": [
+    "ulw로 이 버그를 분석하고 테스트 포함해서 수정해줘",
+    "현재 워크스페이스의 하네스 상태와 게이트 설정을 점검해줘",
+    "방금 수정한 코드의 주석과 예외 억제 구문을 comment-sicko로 점검해줘"
+  ]
+}

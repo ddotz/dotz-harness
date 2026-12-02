@@ -1,0 +1,10 @@
+{
+  "argv": [
+    "ovnfs",
+    "ls",
+    "--json"
+  ],
+  "exit": 0,
+  "stdout": "{\"checkouts\":[{\"name\":\"hfx-u1-a\",\"path\":\"/Users/you/checkouts/hfx-u1-a\",\"source\":\"/private/tmp/hfx-u1-AeebRJ/src\",\"base\":\"b_410b50831960\",\"git\":true,\"dirty\":false,\"created\":\"2026-11-23T07:04:23.428159Z\",\"touched\":\"2026-11-23T07:04:23.428159Z\"}],\"snapshots\":[]}\n",
+  "stderr": ""
+}

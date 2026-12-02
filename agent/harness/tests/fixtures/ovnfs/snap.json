@@ -1,0 +1,13 @@
+{
+  "argv": [
+    "ovnfs",
+    "snap",
+    "lfx-1",
+    "-m",
+    "main-checkout recreate",
+    "--json"
+  ],
+  "exit": 0,
+  "stdout": "{\"snapshot\":{\"id\":\"s82\",\"checkout\":\"lfx-1\",\"label\":\"main-checkout recreate\",\"created\":\"2026-11-23T09:11:09.660938Z\"}}\n",
+  "stderr": ""
+}

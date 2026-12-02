@@ -1,0 +1,10 @@
+{
+  "argv": [
+    "ovnfs",
+    "rm",
+    "hfx-u1-p"
+  ],
+  "exit": 1,
+  "stdout": "",
+  "stderr": "conflict: checkout hfx-u1-p holds 1 commit that no branch of /private/tmp/hfx-u1-AeebRJ/src reaches, 6ff48b1e2772 \"c1\": `ovnfs land hfx-u1-p` or `ovnfs apply hfx-u1-p --branch NAME` puts it there, and `ovnfs rm hfx-u1-p --force` discards it\n"
+}

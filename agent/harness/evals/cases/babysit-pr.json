@@ -1,0 +1,7 @@
+{
+	"id": "babysit-pr",
+	"prompt": "check on PR 18 in ddotz/dotz",
+	"setup": "none",
+	"expectReads": ["skill://ulw", "skill://ulw/playbooks/babysit.md"],
+	"timeoutSec": 600
+}

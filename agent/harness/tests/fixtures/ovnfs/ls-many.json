@@ -1,0 +1,10 @@
+{
+  "argv": [
+    "ovnfs",
+    "ls",
+    "--json"
+  ],
+  "exit": 0,
+  "stdout": "{\"checkouts\":[{\"name\":\"hfx-u1-a\",\"path\":\"/Users/you/checkouts/hfx-u1-a\",\"source\":\"/private/tmp/hfx-u1-AeebRJ/src\",\"base\":\"b_410b50831960\",\"git\":true,\"dirty\":false,\"created\":\"2026-11-23T07:04:23.428159Z\",\"touched\":\"2026-11-23T07:04:23.428159Z\"},{\"name\":\"hfx-u1-p\",\"path\":\"/Users/you/checkouts/hfx-u1-p\",\"source\":\"/private/tmp/hfx-u1-AeebRJ/src\",\"base\":\"b_d24b33456f6b\",\"git\":true,\"dirty\":true,\"created\":\"2026-11-23T07:04:23.524734Z\",\"touched\":\"2026-11-23T07:04:23.575661Z\"},{\"name\":\"omp-designslots-83ce80\",\"path\":\"/Users/you/checkouts/omp-designslots-83ce80\",\"source\":\"/Users/you/Code/harness-foundation\",\"base\":\"b_b6562a3582f1\",\"git\":true,\"dirty\":false,\"created\":\"2026-11-23T06:41:50.018239Z\",\"touched\":\"2026-11-23T06:41:50.018239Z\"}],\"snapshots\":[]}\n",
+  "stderr": ""
+}

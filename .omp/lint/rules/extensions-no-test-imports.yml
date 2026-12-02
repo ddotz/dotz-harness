@@ -1,0 +1,17 @@
+id: extensions-no-test-imports
+language: TypeScript
+severity: error
+message: An extension may not import from harness/tests/; test code would load into every omp session. Move the shared code into harness/gate/ or another non-test module and import it from there.
+files:
+  - "agent/extensions/*.ts"
+rule:
+  kind: import_statement
+  has:
+    field: source
+    pattern: $SOURCE
+constraints:
+  SOURCE:
+    regex: "harness/tests/"
+metadata:
+  kind: boundary
+  origin: preventive

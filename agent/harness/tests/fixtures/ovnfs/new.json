@@ -1,0 +1,12 @@
+{
+  "argv": [
+    "ovnfs",
+    "new",
+    "--name",
+    "hfx-u1-a",
+    "/tmp/hfx-u1-AeebRJ/src"
+  ],
+  "exit": 0,
+  "stdout": "/Users/you/checkouts/hfx-u1-a\n",
+  "stderr": ""
+}

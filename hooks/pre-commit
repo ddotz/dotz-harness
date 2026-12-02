@@ -1,0 +1,51 @@
+#!/bin/sh
+# Static layer gate: typecheck, lint ratchet and tests for the harness. Enable with:
+#   git config core.hooksPath hooks
+root=$(git rev-parse --show-toplevel) || exit 1
+staged=$(git diff --cached --name-only)
+if [ -n "$staged" ] && ! printf '%s\n' "$staged" | grep -qvE '^(README|SETUP|THIRD_PARTY_NOTICES)\.md$|^LICENSE$'; then
+	echo "pre-commit: only documents staged; typecheck, lint and tests skipped"
+	exit 0
+fi
+freeze_until=${HARNESS_FREEZE_UNTIL:-20261209}
+if [ "$(date +%Y%m%d)" -le "$freeze_until" ] && [ -z "$HARNESS_FREEZE_INCIDENT" ]; then
+	net=$(git diff --cached --numstat -- agent | awk '$1 != "-" { net += $1 - $2 } END { print net + 0 }')
+	if [ "$net" -gt 0 ]; then
+		echo "pre-commit: the harness is frozen until $freeze_until: this commit adds $net lines net under agent/."
+		echo "Delete at least as many lines as it adds, or, for a fix of a logged incident, commit with HARNESS_FREEZE_INCIDENT=<log path or incident id>."
+		exit 1
+	fi
+fi
+if [ ! -d "$root/agent/harness/node_modules" ]; then
+	echo "run: cd agent/harness && bun install"
+	exit 1
+fi
+snap=$(mktemp -d "${TMPDIR:-/tmp}/pre-commit-index.XXXXXX") || exit 1
+trap 'rm -rf "$snap"' EXIT
+trap 'exit 1' INT TERM
+git checkout-index --all --prefix="$snap/" || exit 1
+static="cd agent/harness && bun run typecheck && bun run lint"
+tests="cd agent/harness && bun run test:fast"
+reuse=""
+if [ -f "$snap/agent/harness/checks/index-passed.ts" ]; then
+	reuse=$(bun "$snap/agent/harness/checks/index-passed.ts" "$root" "static=$static" "tests=$tests") || reuse=""
+fi
+# git exports GIT_DIR and GIT_INDEX_FILE to hooks; tests that create their own repos must not inherit them.
+unset $(git rev-parse --local-env-vars)
+mkdir -p "$snap/agent/harness"
+ln -s "$root/agent/harness/node_modules" "$snap/agent/harness/node_modules"
+cd "$snap/agent/harness" || exit 1
+case "$reuse" in
+*static*) echo "pre-commit: static (typecheck, lint) skipped: the gate passed it on this staged tree" ;;
+*) bun run typecheck && bun run lint || exit 1 ;;
+esac
+case "$reuse" in
+*tests*) echo "pre-commit: tests (test:fast) skipped: the gate passed them on this staged tree" ;;
+*) bun run test:fast || exit 1 ;;
+esac
+# Host adapters: typecheck them with the core they import, then run their tests.
+if [ -d "$snap/adapters" ]; then
+	cd "$snap" || exit 1
+	agent/harness/node_modules/.bin/tsc --noEmit -p adapters || exit 1
+	(cd adapters && bun test) || exit 1
+fi

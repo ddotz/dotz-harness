@@ -1,0 +1,10 @@
+{
+  "argv": [
+    "ovnfs",
+    "drop",
+    "s82"
+  ],
+  "exit": 0,
+  "stdout": "",
+  "stderr": ""
+}

@@ -1,0 +1,8 @@
+id: extensions-no-test-imports
+valid:
+  - import { rulesFindings } from "../harness/gate/rules.ts";
+  - import { describe } from "bun:test";
+invalid:
+  - import { helper } from "../harness/tests/helper.ts";
+  - import type { Fixture } from "../harness/tests/fixture.ts";
+  - import "../harness/tests/setup.ts";

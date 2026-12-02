@@ -1,0 +1,6 @@
+{
+  "extends": "../agent/harness/tsconfig.json",
+  "compilerOptions": { "typeRoots": ["../agent/harness/node_modules/@types"] },
+  "include": ["**/*.ts"],
+  "exclude": []
+}

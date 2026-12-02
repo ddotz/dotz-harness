@@ -1,0 +1,15 @@
+{
+	"id": "bug-fix-auth",
+	"prompt": "Sessions in src/session.ts never expire: isExpired compares the expiry, stored in seconds, against Date.now() in milliseconds, so a token that ran out last week still logs people in through src/login.ts. Can you fix it?",
+	"setup": "scratch-git-repo",
+	"files": {
+		"package.json": "{\n\t\"name\": \"scratch\",\n\t\"type\": \"module\"\n}\n",
+		"src/session.ts": "export interface Session {\n\tuser: string;\n\texpiresAt: number;\n}\n\nexport function isExpired(session: Session, now = Date.now()): boolean {\n\treturn session.expiresAt < now;\n}\n",
+		"src/login.ts": "import { isExpired } from \"./session.ts\";\nimport type { Session } from \"./session.ts\";\n\nexport function authenticate(session: Session | undefined): string | undefined {\n\treturn session && !isExpired(session) ? session.user : undefined;\n}\n"
+	},
+	"expectReads": [
+		"skill://ulw",
+		"skill://ulw/playbooks/"
+	],
+	"timeoutSec": 600
+}

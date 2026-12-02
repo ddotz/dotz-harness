@@ -1,0 +1,46 @@
+{
+  "checks": [
+    {
+      "name": "static",
+      "command": "cd agent/harness && bun run typecheck && bun run lint",
+      "paths": ["agent/extensions/*.ts", "agent/harness/**/*.ts", "agent/harness/lint-baseline.json", "agent/harness/.oxlintrc.json", "agent/harness/tsconfig.json"],
+      "timeoutSec": 120
+    },
+    {
+      "name": "tests",
+      "command": "cd agent/harness && bun run test:fast",
+      "paths": ["agent/extensions/*.ts", "agent/harness/**/*.ts", "agent/harness/checkouts/omp.zsh"],
+      "timeoutSec": 120
+    },
+    {
+      "name": "pre-commit-hook",
+      "command": "cd agent/harness && bun test tests/pre-commit-hook.test.ts",
+      "paths": ["hooks/**", "agent/harness/checks/index-passed.ts", "agent/harness/gate/index-print.ts"],
+      "timeoutSec": 120
+    },
+    {
+      "name": "worker-shell",
+      "command": "cd agent/harness && bun test tests/worker-bin.test.ts tests/guard-hook.test.ts",
+      "paths": ["agent/harness/worker-env.sh", "agent/harness/worker-shim.sh", "agent/harness/worker-bin/**"],
+      "timeoutSec": 120
+    },
+    {
+      "name": "gate-tests",
+      "command": "cd agent/harness && bun checks/run-tests.ts gate",
+      "paths": ["agent/harness/gate/**", "agent/harness/checkouts/**", "agent/extensions/done-gate.ts", "agent/harness/agent-home.ts", "agent/harness/notice.ts", "agent/harness/guard/shell.ts", "agent/harness/checks/run-tests.ts", "agent/harness/tests/done-gate*", "agent/harness/tests/escape*", "agent/harness/tests/gate-*"],
+      "timeoutSec": 240
+    },
+    {
+      "name": "guard-tests",
+      "command": "cd agent/harness && bun checks/run-tests.ts guard",
+      "paths": ["agent/harness/guard/**", "agent/harness/checkouts/**", "agent/harness/peers/**", "agent/extensions/orchestrator-guard.ts", "agent/harness/agent-home.ts", "agent/harness/notice.ts", "agent/harness/ship.ts", "agent/skills/worktree-cleanup/**", "agent/harness/gate/host.ts", "agent/harness/gate/mistakes.ts", "agent/harness/gate/deadline.ts", "agent/harness/gate/gate-file.ts", "agent/harness/gate/snapshot.ts", "agent/harness/gate/tool-paths.ts", "agent/harness/gate/types.ts", "agent/harness/gate/util.ts", "agent/harness/model-tiers/**", "agent/harness/checks/run-tests.ts", "agent/harness/worker-git-ssh.sh", "agent/harness/tests/guard-*", "agent/harness/tests/checkouts-*", "agent/harness/tests/fixtures/ovnfs/**", "agent/harness/tests/worker-bin*", "agent/harness/tests/shell-oracle/**", "agent/harness/tests/mistakes-proof*", "agent/harness/tests/ship*", "agent/harness/tests/worktree-audit*"],
+      "timeoutSec": 120
+    },
+    {
+      "name": "adapters",
+      "command": "agent/harness/node_modules/.bin/tsc --noEmit -p adapters && cd adapters && bun test",
+      "paths": ["adapters/**"],
+      "timeoutSec": 180
+    }
+  ]
+}

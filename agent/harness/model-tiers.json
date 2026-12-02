@@ -1,0 +1,176 @@
+{
+	"$comment": "Source of truth for model-role effort levels (extensions/model-tiers.ts, policy in harness/model-tiers/plan.ts). The user picks the model of each role in config.yml modelRoles; this file sets only the level. A role without `above` runs its model at that model's sweet spot (or the role's fixed `effort`); a role with `above` runs the named role's model at the next level whose benchmark index gains (points), or one level up without points. A level the user changes by hand stays until the model of that role is picked again. A model without a sweet spot here is queued for research (model_tiers tool, action record).",
+	"roles": {
+		"default": {},
+		"slow": {
+			"above": "default"
+		},
+		"task": {},
+		"smol": {},
+		"commit": {
+			"effort": "medium"
+		},
+		"memory": {
+			"effort": "medium"
+		},
+		"judge": {
+			"effort": "low"
+		},
+		"plan": {},
+		"deep": {
+			"above": "plan"
+		},
+		"tiny": {
+			"effort": "low"
+		}
+	},
+	"sweetSpots": {
+		"anthropic/claude-opus-5-5": {
+			"effort": "medium",
+			"confidence": "High",
+			"basis": "Artificial Analysis Intelligence Index (2026-09-29): low 42 / $0.55, medium 51 / $1.34, high 54 / $1.82, xhigh 56 / $3.46, max 58 / $5.98 per task; low->medium is the largest gain per dollar. Re-run 2026-11-10: medium 48 / $2.45, high 52 / $3.46. Anthropic API default is medium.",
+			"sources": [
+				"https://www.beri.net/article/claude-sonnet-5-5-vs-opus-5-5-cost-per-task-matched-score-effort-between-tools-migration",
+				"https://atomicagent.io/blog/claude-fable-5-2",
+				"https://platform.claude.com/docs/en/build-with-claude/effort"
+			],
+			"points": {
+				"low": [
+					42,
+					0.55
+				],
+				"medium": [
+					51,
+					1.34
+				],
+				"high": [
+					54,
+					1.82
+				],
+				"xhigh": [
+					56,
+					3.46
+				],
+				"max": [
+					58,
+					5.98
+				]
+			},
+			"checked": "2026-11-16"
+		},
+		"anthropic/claude-sonnet-5-5": {
+			"effort": "high",
+			"confidence": "Medium",
+			"basis": "Artificial Analysis Intelligence Index (2026-09-29): low 36 / $0.41, medium 41 / $0.59, high 47 / $1.08, xhigh 52 / $2.74, max 56 / $7.60. Medium is dominated by Opus 5.5 low (42 / $0.55); high is a point no Opus setting reaches at its price; xhigh is dominated by Opus 5.5 high. Anthropic: medium for well-specified agentic coding, high for harder or longer tasks. Terminal-Bench 4.0 (AA): Sonnet 64% vs Opus 60%.",
+			"sources": [
+				"https://www.beri.net/article/claude-sonnet-5-5-vs-opus-5-5-cost-per-task-matched-score-effort-between-tools-migration",
+				"https://platform.claude.com/docs/en/build-with-claude/effort"
+			],
+			"points": {
+				"low": [
+					36,
+					0.41
+				],
+				"medium": [
+					41,
+					0.59
+				],
+				"high": [
+					47,
+					1.08
+				],
+				"xhigh": [
+					52,
+					2.74
+				],
+				"max": [
+					56,
+					7.6
+				]
+			},
+			"checked": "2026-11-16"
+		},
+		"anthropic/claude-fable-5-2": {
+			"effort": "high",
+			"confidence": "High",
+			"basis": "Artificial Analysis Intelligence Index (2026-11-10): low 54 / $3.10, medium 56 / $3.80, high 62 / $9.08, xhigh 62 / $14.83, max 65 / $26.54. High equals xhigh at 61% of the cost. Anthropic: start with high, most of the capability gain is already present at high; xhigh for the hardest long-running work.",
+			"sources": [
+				"https://atomicagent.io/blog/claude-fable-5-2",
+				"https://platform.claude.com/docs/en/build-with-claude/effort"
+			],
+			"points": {
+				"low": [
+					54,
+					3.1
+				],
+				"medium": [
+					56,
+					3.8
+				],
+				"high": [
+					62,
+					9.08
+				],
+				"xhigh": [
+					62,
+					14.83
+				],
+				"max": [
+					65,
+					26.54
+				]
+			},
+			"checked": "2026-11-16"
+		},
+		"anthropic/claude-haiku-5-5": {
+			"effort": "medium",
+			"confidence": "Medium",
+			"basis": "Artificial Analysis Intelligence Index v4.3.2 (2026-10): low 29 / $0.02, medium 34 / $0.05, high 38 / $0.08, xhigh 41 / $0.12, max 43 / $0.21. FrontierCode 1.1: low 34.8%, medium 41.6%, high 41.9%. Low->medium is the cheapest step; Anthropic default medium; low stops early in long agent prompts.",
+			"sources": [
+				"https://aihubmix.com/blog/claude-haiku-5-5-effort-levels-medium-is-the-default-low-is-often-enough",
+				"https://platform.claude.com/docs/en/build-with-claude/effort"
+			],
+			"points": {
+				"low": [
+					29,
+					0.02
+				],
+				"medium": [
+					34,
+					0.05
+				],
+				"high": [
+					38,
+					0.08
+				],
+				"xhigh": [
+					41,
+					0.12
+				],
+				"max": [
+					43,
+					0.21
+				]
+			},
+			"checked": "2026-11-16"
+		},
+		"anthropic/claude-mythos-5-2": {
+			"effort": "high",
+			"confidence": "Medium",
+			"basis": "Not measured separately by Artificial Analysis. Mythos 5.2 shares weights and price ($8/$40) with Fable 5.2 and differs only in safety classifiers and access, so Fable 5.2 numbers apply: AA Intelligence Index (2026-11-10) low 54 / $3.10, medium 56 / $3.80, high 62 / $9.08, xhigh 62 / $14.83, max 65 / $26.54; high equals xhigh at 61% of the cost. Anthropic: start with high.",
+			"sources": [
+				"https://agentspulse.github.io/tutorials/claude-fable-5-2",
+				"https://atomicagent.io/blog/claude-fable-5-2",
+				"https://platform.claude.com/docs/en/build-with-claude/effort"
+			],
+			"points": {
+				"low": [54, 3.10],
+				"medium": [56, 3.80],
+				"high": [62, 9.08],
+				"xhigh": [62, 14.83],
+				"max": [65, 26.54]
+			},
+			"checked": "2026-11-18"
+		}
+	}
+}

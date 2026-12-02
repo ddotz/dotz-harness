@@ -1,0 +1,12 @@
+{
+	"id": "edge-audit",
+	"prompt": "The slug helper in src/slug.ts went out last week and nobody looked hard at it. Can you poke at it with weird inputs and tell me where it falls over? Don't change the code yet, I just want the list of what breaks.",
+	"setup": "scratch-git-repo",
+	"files": {
+		"package.json": "{\n\t\"name\": \"scratch\",\n\t\"type\": \"module\"\n}\n",
+		"src/slug.ts": "export function slugify(title: string, max = 40): string {\n\tconst base = title.toLowerCase().replace(/[^a-z0-9]+/g, \"-\");\n\treturn base.slice(0, max).replace(/^-|-$/g, \"\");\n}\n",
+		"src/post.ts": "import { slugify } from \"./slug.ts\";\n\nexport function postUrl(title: string, id: number): string {\n\treturn `/posts/${id}/${slugify(title)}`;\n}\n"
+	},
+	"expectReads": ["skill://ulw", "skill://ulw/playbooks/edge-audit.md", "skill://pbt"],
+	"timeoutSec": 900
+}

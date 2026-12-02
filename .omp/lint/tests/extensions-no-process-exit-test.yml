@@ -1,0 +1,7 @@
+id: extensions-no-process-exit
+valid:
+  - return;
+  - throw new Error("stop");
+invalid:
+  - process.exit(1);
+  - process.exit();
