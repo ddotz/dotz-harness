@@ -1,4 +1,6 @@
 #!/bin/sh
 # The commit hook runs the fast set only; a push runs every test, so a change that breaks a slow test does not leave the machine.
 root=$(git rev-parse --show-toplevel) || exit 1
+# git exports GIT_DIR to a hook run from a linked worktree; tests that create their own repos must not inherit it.
+unset $(git rev-parse --local-env-vars)
 cd "$root/agent/harness" && bun run typecheck && bun run test
