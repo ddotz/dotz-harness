@@ -1,5 +1,7 @@
 #!/bin/sh
 # Auto-sync Antigravity harness-foundation plugin skills, agents, and glob rules after commit.
+# git exports GIT_DIR to a hook run from a linked worktree; sync.ts must inspect its source repo, not inherit it.
+unset $(git rev-parse --local-env-vars)
 BUN="$HOME/.bun/bin/bun"
 SYNC="$HOME/.gemini/config/plugins/harness-foundation/hooks/sync.ts"
 if [ -x "$BUN" ] && [ -f "$SYNC" ]; then
