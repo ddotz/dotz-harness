@@ -9,7 +9,7 @@ import { homedir } from "node:os";
 import { isAbsolute, join, resolve } from "node:path";
 import { inDotz } from "../../agent/harness/gate/host.ts";
 import { promptScriptOf, type Script } from "../../agent/harness/gate/report.ts";
-import { capturePreEdit, emptyGateState, ensureBaseline, findGitRoot, type HostGateState, probeShell, recordShellWrites, recordToolCall, repoRelativePath, withFileLock } from "../../agent/harness/hosts/session.ts";
+import { capturePreEdit, emptyGateState, ensureBaseline, findGitRoot, type HostGateState, isReadOnlyShell, probeShell, recordShellWrites, recordToolCall, repoRelativePath, withFileLock } from "../../agent/harness/hosts/session.ts";
 import { judgeStop } from "../../agent/harness/hosts/stop.ts";
 import { log, STATE_DIR } from "./log.ts";
 
@@ -186,6 +186,8 @@ export async function onPrompt(input: Input, state: DoneGateState): Promise<Outp
 export async function onPreTool(input: Input, state: DoneGateState): Promise<void> {
   if (input.tool_name === "Bash") {
     if (!input.tool_use_id) return;
+    const command = typeof input.tool_input?.command === "string" ? input.tool_input.command : "";
+    if (isReadOnlyShell(command)) return;
     const signal = AbortSignal.timeout(6_000);
     const repo = input.cwd ? await findGitRoot(input.cwd, signal) : undefined;
     if (repo) await ensureBaseline(state.gate, repo, signal);

@@ -11,7 +11,7 @@ import { failureStreak, pollingProblem } from "../../../agent/harness/guard/loop
 import { machineRuleProblem } from "../../../agent/harness/guard/machine-rules.ts";
 import { openMistakeProblem } from "../../../agent/harness/guard/open-mistakes.ts";
 import { detectCycle, REPEAT_ESCALATION_ATTEMPTS, REPEAT_HISTORY, REPEAT_WINDOW_MS, type RepeatCall, repeatArgsDigest, repeatBlockReason, repeatStopReason, requiredLaps } from "../../../agent/harness/guard/repeat.ts";
-import { capturePreEdit, ensureBaseline, findGitRoot, probeShell } from "../../../agent/harness/hosts/session.ts";
+import { capturePreEdit, ensureBaseline, findGitRoot, isReadOnlyShell, probeShell } from "../../../agent/harness/hosts/session.ts";
 
 interface PreToolDecision {
 	decision: "allow" | "deny" | "ask" | "force_ask";
@@ -69,8 +69,8 @@ await runHook<PreToolUseInput, PreToolDecision>("PreToolUse", { decision: "allow
 		overwrite = verdict.overwrite;
 	}
 
-	// 5. Stateful guards (failure streak, repeat loop, pre-edit baseline capture)
-	const state = loadConversationState(convId);
+	const needsTexts = kind === "edit" || kind === "write";
+	const state = loadConversationState(convId, needsTexts);
 	let stateDirty = false;
 
 	if (kind === "shell") {
@@ -79,20 +79,16 @@ await runHook<PreToolUseInput, PreToolDecision>("PreToolUse", { decision: "allow
 			const streak = failureStreak(state.failures.history, cmd);
 			if (streak.block) {
 				state.failures.blocked = true;
-				saveConversationState(state);
+				saveConversationState(state, needsTexts);
 				return { decision: "deny", reason: `harness-foundation: ${streak.block}` };
 			}
 		}
-	}
-
-	// Capture pre-shell snapshots across baselined repos so PostToolUse attributes only files this shell call wrote
-	if (kind === "shell") {
 		const callId = String(input.toolCall?.id ?? "");
-		if (callId) {
+		if (callId && !isReadOnlyShell(cmd)) {
 			const signal = AbortSignal.timeout(6_000);
 			const repo = await findGitRoot(cwd, signal);
 			if (repo) await ensureBaseline(state, repo, signal);
-			const failures = await probeShell(state, callId, signal);
+			const failures = await probeShell(state, callId, signal, cwd);
 			if (failures.length > 0) logHookError("PreToolUse shell probe", failures.join("; "));
 			stateDirty = true;
 		}
@@ -145,7 +141,7 @@ await runHook<PreToolUseInput, PreToolDecision>("PreToolUse", { decision: "allow
 
 		if (engaged) {
 			const ignored = state.repeat.blocked++;
-			saveConversationState(state);
+			saveConversationState(state, needsTexts);
 			if (ignored < REPEAT_ESCALATION_ATTEMPTS || asksAreAutoAccepted()) {
 				return { decision: "deny", reason: repeatBlockReason(engaged) };
 			}
@@ -153,6 +149,6 @@ await runHook<PreToolUseInput, PreToolDecision>("PreToolUse", { decision: "allow
 		}
 	}
 
-	if (stateDirty) saveConversationState(state);
+	if (stateDirty) saveConversationState(state, needsTexts);
 	return overwrite ? { decision: "allow", overwrite } : { decision: "allow" };
 });

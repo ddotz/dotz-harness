@@ -24,7 +24,7 @@ await runHook<StopInput, StopOutput>("Stop", {}, async (input) => {
 	if (input.terminationReason && input.terminationReason !== "NO_TOOL_CALL") return {};
 
 	const convId = input.conversationId || "default";
-	const state = loadConversationState(convId);
+	const state = loadConversationState(convId, true);
 	const transcript = readTranscriptSummary(input.transcriptPath, input.lastUserInput);
 	const verdict = await judgeStop({
 		state,
@@ -35,7 +35,7 @@ await runHook<StopInput, StopOutput>("Stop", {}, async (input) => {
 		askRefusal: formatAgyAskRefusal,
 		signal: AbortSignal.timeout(STOP_TIMEOUT_MS),
 	});
-	saveConversationState(state);
+	saveConversationState(state, true);
 	if (verdict.kind === "refuse") return { decision: "continue", reason: verdict.reason };
 	if (verdict.notice) logHookError("Stop notice", verdict.notice);
 	return {};

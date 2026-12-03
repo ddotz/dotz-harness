@@ -3,6 +3,7 @@ import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
+import { isReadOnlyShell } from "../../../../agent/harness/hosts/session.ts";
 
 const ADAPTER = resolve(import.meta.dir, "..", "..");
 const BUN = process.execPath;
@@ -490,5 +491,92 @@ describe("State and dotz sessions", () => {
 		const input = { conversationId: conv, cwd: repoDir, transcriptPath: writeTranscript("함수를 수정해줘", "수정했습니다."), terminationReason: "NO_TOOL_CALL" };
 		expect(runHookScript("stop.ts", input, { DONE_GATE_DISABLED: "1" })).toEqual({});
 		expect(runHookScript("stop.ts", input).decision).toBe("continue");
+	});
+
+	test("isReadOnlyShell allows pure inspection and fails closed on write flags, redirects, dynamic heads and unclosed syntax", () => {
+		for (const safe of [
+			"",
+			"ls -la",
+			"rg -n 'export' src/",
+			"rg foo 2>/dev/null | head -n 20",
+			"git status -sb 2>&1",
+			"git -C /tmp/repo log -n 5 --oneline",
+			"git branch --list 'feat/*'",
+			"find . -maxdepth 3 -name '*.ts'",
+			"fd -e ts",
+			"sort -u file.txt | wc -l",
+		]) {
+			expect(isReadOnlyShell(safe)).toBe(true);
+		}
+		for (const unsafe of [
+			"echo hi > out.ts",
+			"echo hi >& out.ts",
+			"echo hi &>> out.ts",
+			"echo hi > $OUT",
+			"fd -x rm",
+			"fd -X bun",
+			"sort -o out.txt file.txt",
+			"sort -uo out.txt file.txt",
+			"rg --pre sh foo",
+			"find . -delete",
+			"find . -exec rm {} +",
+			"git -c core.editor=sh status",
+			"git diff --output=patch.diff",
+			"git grep -O vim foo",
+			"git branch new-branch",
+			"git tag v1",
+			"echo $(touch pwn.ts)",
+			"cat <<EOF\nhi\nEOF",
+			"diff <(ls) <(ls)",
+			"$CMD args",
+			"ls 'unclosed",
+			"bun test",
+		]) {
+			expect(isReadOnlyShell(unsafe)).toBe(false);
+		}
+	});
+
+	test("read-only run_command skips probeShell, empty error string counts as exit 0, and baseTexts stay in .texts.json", () => {
+		const conv = "c-perf";
+		const appPath = join(repoDir, "app.ts");
+		runHookScript("session-start.ts", { conversationId: conv, workspacePaths: [repoDir], cwd: repoDir }, LANE);
+
+		for (let i = 1; i <= 4; i++) {
+			const call = { conversationId: conv, cwd: repoDir, toolCall: { id: `ls-${i}`, name: "run_command", args: { CommandLine: "ls -la" } }, error: "" };
+			expect(runHookScript("pre-tool-use.ts", call, LANE).decision).toBe("allow");
+			const midState = JSON.parse(readFileSync(join(pluginData, "state", `${conv}.json`), "utf8"));
+			expect(Object.keys(midState.shellProbes)).toHaveLength(0);
+			runHookScript("post-tool-use.ts", call, LANE);
+		}
+
+		runHookScript("pre-tool-use.ts", { conversationId: conv, cwd: repoDir, toolCall: { id: "e1", name: "edit_file", args: { Path: appPath } } }, LANE);
+		writeFileSync(appPath, "export function add(a: number, b: number): number {\n\t// comment in lane\n\treturn a + b;\n}\n", "utf8");
+		runHookScript("post-tool-use.ts", { conversationId: conv, cwd: repoDir, toolCall: { id: "e1", name: "edit_file", args: { Path: appPath } } }, LANE);
+
+		const mainState = JSON.parse(readFileSync(join(pluginData, "state", `${conv}.json`), "utf8"));
+		for (const baseline of Object.values(mainState.baselines) as Array<{ baseTexts: Record<string, unknown> }>) {
+			expect(baseline.baseTexts).toEqual({});
+		}
+		expect(existsSync(join(pluginData, "state", `${conv}.texts.json`))).toBe(true);
+		expect(runHookScript("pre-invocation.ts", { conversationId: conv, cwd: repoDir }, LANE).injectSteps).toBeUndefined();
+
+		const transcript = writeTranscript("수정해줘", "수정했어요.");
+		expect(runHookScript("stop.ts", { conversationId: conv, cwd: repoDir, transcriptPath: transcript, terminationReason: "NO_TOOL_CALL" }, LANE).decision).toBe("continue");
+	});
+
+	test("mcp_dotz_dotz_search and mcp_dotz_dotz_find do not satisfy the verification floor", () => {
+		const conv = "c-search-floor";
+		const appPath = join(repoDir, "app.ts");
+		runHookScript("session-start.ts", { conversationId: conv, workspacePaths: [repoDir], cwd: repoDir }, LANE);
+		runHookScript("pre-tool-use.ts", { conversationId: conv, cwd: repoDir, toolCall: { id: "e1", name: "edit_file", args: { Path: appPath } } }, LANE);
+		writeFileSync(appPath, "export function add(a: number, b: number): number {\n\treturn a + b + 1;\n}\n", "utf8");
+		runHookScript("post-tool-use.ts", { conversationId: conv, cwd: repoDir, toolCall: { id: "e1", name: "edit_file", args: { Path: appPath } } }, LANE);
+		runHookScript("post-tool-use.ts", { conversationId: conv, cwd: repoDir, toolCall: { id: "s1", name: "mcp_dotz_dotz_search", args: { pattern: "add" } } }, LANE);
+		runHookScript("post-tool-use.ts", { conversationId: conv, cwd: repoDir, toolCall: { id: "f1", name: "mcp_dotz_dotz_find", args: { pattern: "*.ts" } } }, LANE);
+
+		const transcript = writeTranscript("수정해줘", "수정했어요.");
+		const stop = runHookScript("stop.ts", { conversationId: conv, cwd: repoDir, transcriptPath: transcript, terminationReason: "NO_TOOL_CALL" }, LANE);
+		expect(stop.decision).toBe("continue");
+		expect(String(stop.reason)).toContain("no verification command ran");
 	});
 });

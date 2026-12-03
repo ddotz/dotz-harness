@@ -6,7 +6,7 @@ const SHELL_TOOLS = new Set(["run_command", "bash"]);
 const READ_TOOLS = new Set(["read_file", "view_file", "read"]);
 const EDIT_TOOLS = new Set(["edit_file", "replace_file_content", "multi_replace_file_content", "edit", "ast_edit"]);
 const WRITE_TOOLS = new Set(["write_file", "write_to_file", "write"]);
-const SEARCH_TOOLS = new Set(["grep_search", "find_by_name", "list_dir", "grep", "glob"]);
+const SEARCH_TOOLS = new Set(["grep_search", "find_by_name", "list_dir", "grep", "glob", "mcp_dotz_dotz_search", "mcp_dotz_dotz_find", "dotz_search", "dotz_find"]);
 
 const PRINCIPLE_PATH_RE = /\b(principle-[a-z0-9]+(?:-[a-z0-9]+)*)(?:\.md|\/SKILL\.md)?\b/;
 const SKILL_PATH_RE = /\/skills\/([a-z0-9][a-z0-9-]*)\/(?:SKILL\.md|playbooks\/|references\/)/i;

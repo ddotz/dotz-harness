@@ -9,7 +9,7 @@
     ],
     "PreToolUse": [
       {
-        "matcher": "*",
+        "matcher": "run_command|bash|edit_file|write_file|write_to_file|replace_file_content|multi_replace_file_content|create_file|edit_notebook|code_action|invoke_subagent|swarm",
         "hooks": [
           {
             "type": "command",
@@ -21,7 +21,7 @@
     ],
     "PostToolUse": [
       {
-        "matcher": "*",
+        "matcher": "run_command|bash|edit_file|write_file|write_to_file|replace_file_content|multi_replace_file_content|create_file|edit_notebook|code_action|invoke_subagent|swarm|read_file|view_file|mcp_.*|browser_.*",
         "hooks": [
           {
             "type": "command",

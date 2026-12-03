@@ -67,12 +67,15 @@ export async function runHook<T extends BaseHookInput, R extends object>(
 	hookName: string,
 	fallback: R,
 	handler: (input: T) => Promise<R> | R,
+	shouldSkip?: (input: T) => boolean,
 ): Promise<void> {
 	initHarnessEnv();
 	let output: R = fallback;
 	try {
 		const input = await readHookInput<T>();
-		output = await withFileLock(`${stateFilePath(input.conversationId || "default")}.lock`, async () => handler(input));
+		if (!shouldSkip?.(input)) {
+			output = await withFileLock(`${stateFilePath(input.conversationId || "default")}.lock`, async () => handler(input));
+		}
 	} catch (error) {
 		logHookError(hookName, error);
 		output = fallback;

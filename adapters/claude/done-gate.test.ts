@@ -85,9 +85,11 @@ test("parallel hook processes of one session keep every record", async () => {
   const dir = repo();
   hook("prompt", { session_id: "s-par", cwd: dir, prompt: "병렬로 확인해" });
   const runs = ["p1", "p2", "p3", "p4"].map(id =>
-    Bun.spawn(["bun", join(import.meta.dir, "done-gate.ts"), "pre"], { env, stdin: Buffer.from(JSON.stringify({ session_id: "s-par", cwd: dir, tool_name: "Bash", tool_use_id: id, tool_input: { command: "ls" } })) }).exited,
+    Bun.spawn(["bun", join(import.meta.dir, "done-gate.ts"), "pre"], { env, stdin: Buffer.from(JSON.stringify({ session_id: "s-par", cwd: dir, tool_name: "Bash", tool_use_id: id, tool_input: { command: "bun test" } })) }).exited,
   );
   expect(await Promise.all(runs)).toEqual([0, 0, 0, 0]);
+  const ro = await Bun.spawn(["bun", join(import.meta.dir, "done-gate.ts"), "pre"], { env, stdin: Buffer.from(JSON.stringify({ session_id: "s-par", cwd: dir, tool_name: "Bash", tool_use_id: "ro1", tool_input: { command: "ls -la" } })) }).exited;
+  expect(ro).toBe(0);
   const saved = JSON.parse(readFileSync(join(home, "agent/claude-hooks/state/done-gate-s-par.json"), "utf8"));
   expect(Object.keys(saved.gate.shellProbes).sort()).toEqual(["p1", "p2", "p3", "p4"]);
 });
