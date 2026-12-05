@@ -7,7 +7,7 @@ import type { EscapeInput, Finding, RulesInput } from "../gate/types.ts";
 import { NOTHING_FOUND, NO_RULES, edit, fixture, git, lintKit, outcomes, put, refusedFor, registerWith, rows, session, sibling, stops, useGateFixtures } from "./done-gate-fixture";
 import type { Fixture, Session } from "./done-gate-fixture";
 
-useGateFixtures();
+useGateFixtures({ noComments: true, strictForms: true, mistakes: true });
 
 const GATE = ".omp/gate.json";
 const ORIGINAL = { checks: [{ name: "check", command: "true", paths: ["src/**"] }] };

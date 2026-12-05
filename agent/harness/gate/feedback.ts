@@ -11,7 +11,7 @@ import type { Ctx, ToolResultContext, ToolResultEvent } from "./host.ts";
 import { filesByRepo } from "./repo-files.ts";
 import { isSourceFile } from "./session.ts";
 import type { DirRepos, State } from "./session.ts";
-import { hasRuleKit, mistakeStage } from "./stages.ts";
+import { hasRuleKit, mistakeStage, strictFormsEnabled } from "./stages.ts";
 import type { Stages } from "./stages.ts";
 import { eligibleForBootstrap, noGateFileMessage } from "./stop.ts";
 import { touchedPaths } from "./tool-paths.ts";
@@ -163,7 +163,7 @@ export function createFeedback(stages: Stages): Feedback {
 		const others = (start.files ?? []).filter(file => !called.includes(file));
 		const files = [...called, ...others.slice(0, Math.max(0, MAX_SCANNED_FILES - called.length))];
 		const scanned = { repo, base: start.base, files, baseText: start.baseText, toolEdited: start.toolEdited, signal };
-		const formsRun = settled(() => stages.forms(scanned), signal);
+		const formsRun = strictFormsEnabled() ? settled(() => stages.forms(scanned), signal) : undefined;
 		const rulesRun = hasRuleKit(repo) ? settled(() => stages.rules({ repo, files, signal }), signal) : undefined;
 		const escaped = await until(stages.escape({ ...scanned, acceptedText: start.acceptedText }), signal);
 		if (!escaped) return undefined;

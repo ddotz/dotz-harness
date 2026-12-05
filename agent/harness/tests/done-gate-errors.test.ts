@@ -1,4 +1,4 @@
-import { describe, expect, test } from "bun:test";
+import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { listMistakes } from "../gate/mistakes.ts";
 import { alive, commitGate, dies, edit, fixture, git, outcomes, pidFile, pidOf, put, rows, session, sessionFileOf, shimGit, sibling, useGateFixtures } from "./done-gate-fixture";
 import type { Session } from "./done-gate-fixture";
@@ -70,6 +70,22 @@ describe("done gate errors: a session that leaves frees only its own state", () 
 });
 
 describe("done gate errors: mistakes follow the user's decisions", () => {
+	beforeEach(() => {
+		process.env.DONE_GATE_MISTAKES = "1";
+	});
+	afterEach(() => {
+		delete process.env.DONE_GATE_MISTAKES;
+	});
+
+	test("mistake blocking is off by default when DONE_GATE_MISTAKES is unset", async () => {
+		delete process.env.DONE_GATE_MISTAKES;
+		const fx = fixture(undefined);
+		const s = session(fx);
+		await s.prompt();
+		await s.tool("mistake", { action: "open", text: WRONG, source: "user", repeat: true });
+		expect(await s.stop()).toBeUndefined();
+	}, 30_000);
+
 	test("(item 9) a /gate-ok that is spent accepts the proposals to close a user's mistake without a check; a mistake still open stays open", async () => {
 		const fx = fixture(undefined);
 		const s = session(fx);

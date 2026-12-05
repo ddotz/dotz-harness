@@ -57,6 +57,17 @@ export interface StageFindings<T = Finding[]> {
 const NO_SCAN: EscapeScan = { findings: [], accepted: [], unscanned: [] };
 const NO_RULES: RulesScan = { findings: [], preexisting: [] };
 const NO_RULES_RUN: StageFindings<RulesScan> = { findings: NO_RULES };
+const NO_FORMS_RUN: StageFindings<Finding[]> = { findings: [] };
+
+/** Whether strict form checks (swallowed errors, net new TypeScript `any`) are enabled; off by default unless `DONE_GATE_STRICT_FORMS=1`. */
+export function strictFormsEnabled(): boolean {
+	return process.env.DONE_GATE_STRICT_FORMS === "1";
+}
+
+/** Whether unresolved repeated mistake obligations block stopping; off by default unless `DONE_GATE_MISTAKES=1`. */
+export function mistakesGateEnabled(): boolean {
+	return process.env.DONE_GATE_MISTAKES === "1";
+}
 
 /** A stage run that found nothing and had no error. */
 export const NO_STAGE_FINDINGS: StageRun = { escape: [], accepted: [], unscanned: [], rules: [], defaults: [], preexisting: [], errors: [], escapeFailed: false };
@@ -105,7 +116,7 @@ export async function runStages(stages: Stages, input: StageInput, parent: Abort
 	const [escape, rules, forms] = await Promise.all([
 		input.skipEscape === undefined ? limited("escape", repo, NO_SCAN, parent, signal => stages.escape({ ...input, signal })) : skipped(input.skipEscape),
 		lint ? limited("rules", repo, NO_RULES, parent, signal => stages.rules({ repo, files, signal })) : NO_RULES_RUN,
-		limited<Finding[]>("forms", repo, [], parent, signal => stages.forms({ ...scanned, signal })),
+		strictFormsEnabled() ? limited<Finding[]>("forms", repo, [], parent, signal => stages.forms({ ...scanned, signal })) : NO_FORMS_RUN,
 	]);
 	return {
 		escape: escape.findings.findings,
@@ -119,8 +130,9 @@ export async function runStages(stages: Stages, input: StageInput, parent: Abort
 	};
 }
 
-/** What the session's unresolved mistakes come to, or the error of the stage when it threw. */
+/** What the session's unresolved mistakes come to, or the error of the stage when it threw. Off unless `DONE_GATE_MISTAKES=1`. */
 export function mistakeStage(stages: Stages, sessionId: string): StageFindings {
+	if (!mistakesGateEnabled()) return { findings: [] };
 	try {
 		return { findings: stages.mistakes(sessionId) };
 	} catch (error) {

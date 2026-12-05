@@ -88,7 +88,7 @@ function incomplete(repo: string, file: string, ruleId: string, problem: string)
 		stage: "rules",
 		class: "rule-incomplete",
 		file: relativeTo(repo, file),
-		message: `Rule file ${ruleId} is incomplete: ${problem}. The rule kit refuses rules that cannot explain themselves; fix the file so it names the replacement and the mistake it encodes (skill://correct).`,
+		message: `Rule file ${ruleId} is incomplete: ${problem}. The rule kit refuses rules that cannot explain themselves; fix the file so it names the replacement and the mistake it encodes.`,
 	};
 }
 
@@ -362,7 +362,7 @@ function raisedFindings(repo: string, delta: Delta, occurrences: Occurrence[], r
 		class: o.rule,
 		file: o.file,
 		line: o.line,
-		message: `${o.message} (${context}; ${advice}. If the mistake recurs, encode it as a rule with a test via skill://correct.)`,
+		message: `${o.message} (${context}; ${advice}. If the mistake recurs, encode it as a project rule with a test.)`,
 	}));
 }
 

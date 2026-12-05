@@ -5,7 +5,7 @@ scope: "tool:edit(*.ts), tool:write(*.ts), tool:edit(*.tsx), tool:write(*.tsx)"
 interruptMode: "never"
 repeatMode: "once"
 ---
-You are editing TypeScript. Runtime is bun (`bun add`, `bun test` with `bun:test`, `bun <script>`); never npm, pnpm, jest or vitest. The done gate refuses a net new `any` outside tests, swallowed errors (`catch {}`, `.catch(() => {})`) and lint or type suppressions on added lines.
+You are editing TypeScript. Runtime is bun (`bun add`, `bun test` with `bun:test`, `bun <script>`); never npm, pnpm, jest or vitest. The done gate refuses lint or type suppressions on added lines, and when strict forms are enabled (`DONE_GATE_STRICT_FORMS=1`), net new `any` outside tests and swallowed errors (`catch {}`, `.catch(() => {})`).
 
 - Variants: a discriminated union on a `kind` literal, never a bag of optional fields. Default arms end in `const _exhaustive: never = x;`.
 - Make the illegal value unbuildable: `[T, ...T[]]` for non-empty, `start` plus `duration` for a range. Keep `T[]` while every use stays total; strengthen only where the loose type forces `!`, a cast or a "never happens" throw.
@@ -15,5 +15,3 @@ You are editing TypeScript. Runtime is bun (`bun add`, `bun test` with `bun:test
 - Derive types (`Pick`, `Omit`, `Parameters`, `ReturnType`, `Awaited`, `typeof`) before declaring a new interface.
 - Object arguments over positional ones, except on hot paths (parsers, per-frame code).
 - No `console.log` in shipped code except a CLI's intended output; log with context and an id.
-
-Examples of each pattern: `skill://typescript-best-practices/references/patterns.md`.

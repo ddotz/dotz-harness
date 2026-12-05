@@ -79,6 +79,7 @@ interface FileContext {
 	pool: RemovedPool;
 	carried: Map<number, boolean>;
 	testFile: boolean;
+	noComments: boolean;
 	verdicts: Map<Comment, CommentVerdict>;
 	licensed: Map<Comment[], boolean>;
 	removedComments?: RemovedComments;
@@ -138,9 +139,9 @@ export interface EscapeScan {
 
 const GUIDANCE: Record<EscapeClass, string> = {
 	comment:
-		"New comment refused. A comment cannot explain or excuse code. If the code needs explaining, rename or extract until it reads on its own. If it marks a workaround, fix the cause. If it records a mistake to avoid, make it a rule with a test (skill://correct). Only a constraint from outside this codebase may stay, written as why(platform|vendor|protocol|spec|legal): <fact> with a reference a reader can check (a URL, an RFC/PEP/ECMA/ISO/CVE id, package@version, owner/repo#issue, or a man page written man <name>(<digit>) or <name>(<digit>) man page). A constraint that comes from this codebase's own code is not one: fix that code.",
+		"New comment refused. A comment cannot explain or excuse code. If the code needs explaining, rename or extract until it reads on its own. If it marks a workaround, fix the cause. If it records a mistake to avoid, encode it as a project lint rule with a test. Only a constraint from outside this codebase may stay, written as why(platform|vendor|protocol|spec|legal): <fact> with a reference a reader can check (a URL, an RFC/PEP/ECMA/ISO/CVE id, package@version, owner/repo#issue, or a man page written man <name>(<digit>) or <name>(<digit>) man page). A constraint that comes from this codebase's own code is not one: fix that code.",
 	suppression:
-		"Suppression refused. Silencing a linter, type checker or coverage tool hides the defect instead of removing it. Fix what the rule reports. If the rule is wrong, change the rule together with its test (skill://correct) instead of suppressing it at the call site.",
+		"Suppression refused. Silencing a linter, type checker or coverage tool hides the defect instead of removing it. Fix what the rule reports. If the rule is wrong, change the rule together with its test instead of suppressing it at the call site.",
 	"skipped-test":
 		"Skipped test refused. A skipped, focused or todo test keeps the suite green while it stops checking anything. Fix the product code or the test. A test that is wrong is repaired as its own step, never disabled.",
 };
@@ -727,7 +728,7 @@ function groupComments(comments: readonly Comment[]): Map<Comment, Comment[]> {
 	return groupOf;
 }
 
-function createContext(file: string, language: Language, bytes: Uint8Array, nodes: readonly AstNode[], change: Change, pool: RemovedPool): FileContext {
+function createContext(file: string, language: Language, bytes: Uint8Array, nodes: readonly AstNode[], change: Change, pool: RemovedPool, noComments: boolean): FileContext {
 	const source = createSource(bytes);
 	const comments = toComments(source, nodes);
 	return {
@@ -743,6 +744,7 @@ function createContext(file: string, language: Language, bytes: Uint8Array, node
 		pool,
 		carried: new Map(),
 		testFile: isTestFile(file),
+		noComments,
 		verdicts: new Map(),
 		licensed: new Map(),
 	};
@@ -967,6 +969,7 @@ function reflowed(context: FileContext, comment: Comment): boolean {
 
 function judge(context: FileContext, comment: Comment): CommentVerdict {
 	if (SUPPRESSION_IN_COMMENT.some(pattern => pattern.test(comment.text))) return "suppression";
+	if (!context.noComments) return undefined;
 	if (isDirective(context, comment) || inLicenceBlock(context, comment) || (context.language.grammar === "go" && isCgo(context, comment))) return undefined;
 	if (isWhy(comment)) return carriesExcuse(comment) ? "comment" : "accepted";
 	if (isDocumentationOfPublicApi(context, comment)) return carriesExcuse(comment) || WHY_MENTION.test(commentBody(comment.text)) ? "comment" : undefined;
@@ -1087,6 +1090,10 @@ function withinBudget<T extends { file: string }>(input: EscapeInput, candidates
 	return { targets, beyond };
 }
 
+function noCommentsEnabled(input: EscapeInput): boolean {
+	return input.noComments ?? process.env.DONE_GATE_NO_COMMENTS === "1";
+}
+
 async function codeScan(input: EscapeInput, scope: Scope, budget: number): Promise<EscapeScan> {
 	const candidates = scope.files.flatMap(file => {
 		const language = LANGUAGE_BY_EXTENSION.get(extname(file).slice(1).toLowerCase());
@@ -1106,9 +1113,10 @@ async function codeScan(input: EscapeInput, scope: Scope, budget: number): Promi
 	});
 	const nodes = await scanNodes(input, scanned);
 	const pool = buildPool(changes);
+	const noComments = noCommentsEnabled(input);
 	const scan: EscapeScan = { findings: [], accepted: [], unscanned };
 	for (const { file, language, change } of scanned) {
-		const context = createContext(file, language, readFileSync(join(input.repo, file)), nodes.get(file) ?? [], change, pool);
+		const context = createContext(file, language, readFileSync(join(input.repo, file)), nodes.get(file) ?? [], change, pool, noComments);
 		if (change.removedLines.size > 0 && hasRefusedAddedComment(context)) context.removedComments = await removedCommentsOf(input, context);
 		const analyzed = analyzeFile(context);
 		scan.findings.push(...analyzed.findings);
@@ -1122,7 +1130,7 @@ async function codeScan(input: EscapeInput, scope: Scope, budget: number): Promi
  * It needs no git base: each file is judged by the same classifier as a change that adds all of it.
  */
 export async function wholeFileFindings(repo: string, files: readonly string[], signal?: AbortSignal): Promise<Finding[]> {
-	const input: EscapeInput = { repo, base: "", files: [...files], baseText: async () => "", signal };
+	const input: EscapeInput = { repo, base: "", files: [...files], baseText: async () => "", noComments: true, signal };
 	return (await codeScan(input, { files: [...files], edited: () => true }, Number.POSITIVE_INFINITY)).findings;
 }
 

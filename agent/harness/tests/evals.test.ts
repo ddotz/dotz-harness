@@ -10,16 +10,16 @@ const call = (name: string, args: Record<string, string>) => ({ type: "toolCall"
 const session = [
 	JSON.stringify({ type: "title", v: 1, title: "", pad: "  " }),
 	JSON.stringify({ type: "session", version: 3, id: "01a10000", timestamp: "2026-11-17T01:10:40.208Z", cwd: "/tmp/dv/l6" }),
-	msg("user", [{ type: "text", text: "read skill://ulw/SKILL.md please" }]),
-	msg("assistant", [{ type: "text", text: "I will read skill://pause" }, call("read", { path: "skill://ulw", i: "Reading router" })]),
+	msg("user", [{ type: "text", text: "read skill://alpha/SKILL.md please" }]),
+	msg("assistant", [{ type: "text", text: "I will read skill://pause" }, call("read", { path: "skill://alpha", i: "Reading router" })]),
 	msg("toolResult", [{ type: "text", text: "see skill://verify" }]),
-	msg("assistant", [call("read", { path: "skill://ulw/playbooks/babysit.md:1-40", i: "Reading playbook" }), call("read", { path: "src/codec.ts", i: "Reading code" })]),
-	msg("assistant", [call("bash", { command: "cat skill://ulw/SKILL.md; ls skill://principle-x/ && echo done", i: "Reading" }), call("edit", { input: "skill://never-counted", i: "Editing" })]),
+	msg("assistant", [call("read", { path: "skill://alpha/guides/babysit.md:1-40", i: "Reading guide" }), call("read", { path: "src/codec.ts", i: "Reading code" })]),
+	msg("assistant", [call("bash", { command: "cat skill://alpha/SKILL.md; ls skill://principle-x/ && echo done", i: "Reading" }), call("edit", { input: "skill://never-counted", i: "Editing" })]),
 ].join("\n");
 
 test("extraction keeps only skill urls named by read paths and bash commands of assistant tool calls", () => {
 	expect(extractSkillReads(session)).toEqual({
-		reads: ["skill://ulw", "skill://ulw/playbooks/babysit.md", "skill://ulw", "skill://principle-x"],
+		reads: ["skill://alpha", "skill://alpha/guides/babysit.md", "skill://alpha", "skill://principle-x"],
 		briefs: [],
 		malformed: 0,
 	});
@@ -34,29 +34,29 @@ test("a half-written last line is counted, not fatal", () => {
 
 test("a read of a skill file by path counts as its skill url, in call order, and other paths named skills do not", () => {
 	const byPath = [
-		msg("assistant", [call("read", { path: "~/.omp/agent/skills/ulw/SKILL.md:1-20", i: "Reading" })]),
-		msg("assistant", [call("bash", { command: "cat .omp/skills/ulw/playbooks/edge-audit.md; cat skill://pbt", i: "Reading" })]),
-		msg("assistant", [call("read", { path: "/Users/me/.omp/agent/skills/bombadil/references/spec.md", i: "Reading" })]),
-		msg("assistant", [call("bash", { command: "curl https://github.com/x/skills/ulw/README.md; cat src/myskills/a.md", i: "Fetching" })]),
+		msg("assistant", [call("read", { path: "~/.omp/agent/skills/alpha/SKILL.md:1-20", i: "Reading" })]),
+		msg("assistant", [call("bash", { command: "cat .omp/skills/alpha/guides/edge-audit.md; cat skill://pbt", i: "Reading" })]),
+		msg("assistant", [call("read", { path: "/Users/me/.omp/agent/skills/beta/references/spec.md", i: "Reading" })]),
+		msg("assistant", [call("bash", { command: "curl https://github.com/x/skills/alpha/README.md; cat src/myskills/a.md", i: "Fetching" })]),
 	].join("\n");
-	expect(extractSkillReads(byPath).reads).toEqual(["skill://ulw", "skill://ulw/playbooks/edge-audit.md", "skill://pbt", "skill://bombadil/references/spec.md"]);
+	expect(extractSkillReads(byPath).reads).toEqual(["skill://alpha", "skill://alpha/guides/edge-audit.md", "skill://pbt", "skill://beta/references/spec.md"]);
 });
 
 test("expectReads match exactly, in listed order; a trailing slash matches anything under it", () => {
-	const reads = ["skill://ulw", "skill://ulw/playbooks/babysit.md"];
-	expect(grade({ expectReads: ["skill://ulw", "skill://ulw/playbooks/"] }, reads).pass).toBe(true);
-	expect(grade({ expectReads: ["skill://ulw", "skill://ulw/playbooks/babysit.md"] }, reads).pass).toBe(true);
-	expect(grade({ expectReads: ["skill://ulw/playbooks/babysit.md", "skill://ulw"] }, reads)).toEqual({ pass: false, missing: ["skill://ulw"], forbidden: [] });
-	expect(grade({ expectReads: ["skill://ulw"] }, ["skill://ulw/playbooks/babysit.md"]).missing).toEqual(["skill://ulw"]);
+	const reads = ["skill://alpha", "skill://alpha/guides/babysit.md"];
+	expect(grade({ expectReads: ["skill://alpha", "skill://alpha/guides/"] }, reads).pass).toBe(true);
+	expect(grade({ expectReads: ["skill://alpha", "skill://alpha/guides/babysit.md"] }, reads).pass).toBe(true);
+	expect(grade({ expectReads: ["skill://alpha/guides/babysit.md", "skill://alpha"] }, reads)).toEqual({ pass: false, missing: ["skill://alpha"], forbidden: [] });
+	expect(grade({ expectReads: ["skill://alpha"] }, ["skill://alpha/guides/babysit.md"]).missing).toEqual(["skill://alpha"]);
 	expect(grade({ expectReads: ["skill://pause"] }, reads).missing).toEqual(["skill://pause"]);
 });
 
 test("forbidReads fail a run that read the skill and pass one that did not", () => {
-	const forbid = { expectReads: [], forbidReads: ["skill://ulw", "skill://ulw/"] };
+	const forbid = { expectReads: [], forbidReads: ["skill://alpha", "skill://alpha/"] };
 	expect(grade(forbid, [])).toEqual({ pass: true, missing: [], forbidden: [] });
 	expect(grade(forbid, ["skill://verify"]).pass).toBe(true);
-	expect(grade(forbid, ["skill://ulw"]).forbidden).toEqual(["skill://ulw"]);
-	expect(grade(forbid, ["skill://ulw/playbooks/x.md"]).forbidden).toEqual(["skill://ulw/"]);
+	expect(grade(forbid, ["skill://alpha"]).forbidden).toEqual(["skill://alpha"]);
+	expect(grade(forbid, ["skill://alpha/guides/x.md"]).forbidden).toEqual(["skill://alpha/"]);
 });
 
 test("expectBriefs pass only when a task brief carries the skill on a Read first line", () => {
@@ -110,14 +110,20 @@ test("a session that recorded a symlinked cwd is found from the resolved scratch
 	}
 });
 
-test("the shipped cases load and read as organic prompts", () => {
-	expect(loadCases().length).toBeGreaterThan(0);
+test("valid organic cases load cleanly from a directory", () => {
+	const dir = mkdtempSync(join(tmpdir(), "evals-cases-"));
+	try {
+		writeFileSync(join(dir, "good.json"), JSON.stringify({ id: "good", prompt: "explain the parser module", setup: "none", expectReads: ["skill://alpha"], timeoutSec: 10 }));
+		expect(loadCases(dir).map(c => c.id)).toEqual(["good"]);
+	} finally {
+		rmSync(dir, { recursive: true, force: true });
+	}
 });
 
 test("a case whose prompt names an eval word is rejected", () => {
 	const dir = mkdtempSync(join(tmpdir(), "evals-cases-"));
 	try {
-		writeFileSync(join(dir, "bad.json"), JSON.stringify({ id: "bad", prompt: "run the test suite", setup: "none", expectReads: ["skill://ulw"], timeoutSec: 10 }));
+		writeFileSync(join(dir, "bad.json"), JSON.stringify({ id: "bad", prompt: "run the test suite", setup: "none", expectReads: ["skill://alpha"], timeoutSec: 10 }));
 		expect(() => loadCases(dir)).toThrow(/organic/);
 	} finally {
 		rmSync(dir, { recursive: true, force: true });

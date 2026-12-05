@@ -8,7 +8,6 @@ import { HARNESS_ROOT, PLUGIN_DATA, PLUGIN_ROOT, initHarnessEnv } from "./lib/pa
 const CORE_RULE_FILES = [
 	"agent/AGENTS.md",
 	"agent/RULES.md",
-	"agent/rules/routines.md",
 ] as const;
 
 const GLOB_RULE_FILES = ["typescript.md", "tests.md"] as const;
@@ -110,35 +109,8 @@ function extractFrontmatterDesc(md: string): string {
 	return (desc?.[1] ?? desc?.[2] ?? desc?.[3] ?? "").trim();
 }
 
-function adaptSkillContent(skillName: string, relFile: string, raw: string, sourceRepo: string): string {
-	let text = relFile === "SKILL.md" ? stripDisableModelInvocation(raw) : raw;
-	if (skillName === "correct" && relFile === "SKILL.md") {
-		text = text
-			.replace(
-				"open it with the `mistake` tool without `repeat`: it does not block finishing. The second time, open it with `repeat: true`",
-				"record it without `--repeat`: it does not block finishing. The second time, open it with `--repeat`",
-			)
-			.replace("bun ~/.omp/agent/harness/gate/rules.ts", `bun ${join(sourceRepo, "agent/harness/gate/rules.ts")}`)
-			.replace(
-				"close the mistake with `mistake` action `resolve` and a check that fails on the tree as it was. Only the user accepts a weaker gate or no check, with `/gate-ok`.",
-				"close the mistake via `harness-ctl` (`gate-ctl.ts mistake resolve`) with a check that fails on the tree as it was. Only the user accepts a weaker gate or no check, with `gate-ctl.ts waive`.",
-			);
-	} else if (skillName === "interrogate" && relFile === "SKILL.md") {
-		text = text
-			.replace(
-				"One `task` batch, every seat `isolated: true` (requires a git repo and plan mode off; isolation snapshots uncommitted changes into each worktree):",
-				'One batch of isolated workers (`Workspace: "share"` or `"branch"`):',
-			)
-			.replace("| Implementer's eye | `task` | always |", "| Implementer's eye | `self` / `task` | always |");
-	} else if (skillName === "ulw" && relFile === "SKILL.md") {
-		text = text.replace("Final reply, in Korean plain text, written clean as you draft it", "Final reply, in Korean, written clean as you draft it");
-	} else if (skillName === "ulw" && relFile === "references/principles.md") {
-		text = text.replace(
-			'- Worker briefs that need a principle name its `skill://` URL and say "read it first". Workers can read hidden skills by URL.\n\n',
-			'- Worker briefs that need a principle name its `skill://` URL and say "read it first".\n',
-		);
-	}
-	return text;
+function adaptSkillContent(relFile: string, raw: string): string {
+	return relFile === "SKILL.md" ? stripDisableModelInvocation(raw) : raw;
 }
 
 function walkSkillFiles(dir: string): string[] {
@@ -155,19 +127,19 @@ function walkSkillFiles(dir: string): string[] {
 function syncSkills(sourceRepo: string, pluginRoot: string, updated: string[], removed: string[]): void {
 	const srcSkills = join(sourceRepo, "agent", "skills");
 	const dstSkills = join(pluginRoot, "skills");
-	if (!existsSync(srcSkills)) return;
-	mkdirSync(dstSkills, { recursive: true });
+	const srcEntries = existsSync(srcSkills)
+		? readdirSync(srcSkills, { withFileTypes: true })
+				.filter((e) => e.isDirectory())
+				.map((e) => e.name)
+				.sort()
+		: [];
 
-	const srcEntries = readdirSync(srcSkills, { withFileTypes: true })
-		.filter((e) => e.isDirectory())
-		.map((e) => e.name)
-		.sort();
+	if (srcEntries.length === 0 && !existsSync(dstSkills)) return;
 
 	const principles: Array<{ name: string; desc: string }> = [];
 	const expectedSkills = new Set<string>(PRESERVED_SKILLS);
 	const expectedPrincipleFiles = new Set<string>();
 	const refsDir = join(dstSkills, "principles", "references");
-	mkdirSync(refsDir, { recursive: true });
 
 	for (const name of srcEntries) {
 		const sDir = join(srcSkills, name);
@@ -175,12 +147,14 @@ function syncSkills(sourceRepo: string, pluginRoot: string, updated: string[], r
 		if (!existsSync(skillMd)) continue;
 
 		if (name.startsWith("principle-")) {
+			mkdirSync(refsDir, { recursive: true });
 			const raw = readFileSync(skillMd, "utf8");
 			principles.push({ name, desc: extractFrontmatterDesc(raw) });
 			const refFile = `${name}.md`;
 			expectedPrincipleFiles.add(refFile);
 			writeIfChanged(join(refsDir, refFile), stripDisableModelInvocation(raw), updated, pluginRoot);
 		} else {
+			mkdirSync(dstSkills, { recursive: true });
 			expectedSkills.add(name);
 			const dDir = join(dstSkills, name);
 			const expectedFiles = new Set<string>();
@@ -189,7 +163,7 @@ function syncSkills(sourceRepo: string, pluginRoot: string, updated: string[], r
 				expectedFiles.add(rel);
 				const dstFile = join(dDir, rel);
 				const raw = readFileSync(srcFile, "utf8");
-				const out = adaptSkillContent(name, rel, raw, sourceRepo);
+				const out = adaptSkillContent(rel, raw);
 				writeIfChanged(dstFile, out, updated, pluginRoot);
 			}
 			if (existsSync(dDir)) {
@@ -204,22 +178,22 @@ function syncSkills(sourceRepo: string, pluginRoot: string, updated: string[], r
 		}
 	}
 
-	// Remove deleted principle references
-	for (const file of readdirSync(refsDir)) {
-		if (!expectedPrincipleFiles.has(file)) {
-			const full = join(refsDir, file);
-			rmSync(full, { force: true });
-			removed.push(relative(pluginRoot, full));
+	if (existsSync(refsDir)) {
+		for (const file of readdirSync(refsDir)) {
+			if (!expectedPrincipleFiles.has(file)) {
+				const full = join(refsDir, file);
+				rmSync(full, { force: true });
+				removed.push(relative(pluginRoot, full));
+			}
 		}
 	}
 
-	// Regenerate principles index SKILL.md
-	const rows = principles.map((p) => `| \`${p.name}\` | ${p.desc.replace(/\|/g, "\\|")} | [references/${p.name}.md](./references/${p.name}.md) |`).join("\n");
-	const indexMd = `---
+	if (principles.length > 0) {
+		const rows = principles.map((p) => `| \`${p.name}\` | ${p.desc.replace(/\|/g, "\\|")} | [references/${p.name}.md](./references/${p.name}.md) |`).join("\n");
+		const indexMd = `---
 name: principles
 description: >-
-  Index of ${principles.length} engineering, architecture, and verification principles (principle-*) ported from harness-foundation.
-  Use when a playbook (such as ulw), design review, or debugging task references a principle-<kebab> rule.
+  Index of ${principles.length} engineering, architecture, and verification principles (principle-*).
   Read the specific reference file under references/ before citing any principle id in a reply.
 ---
 
@@ -231,22 +205,24 @@ Read the specific reference file via \`read_file\` before citing any \`principle
 | :--- | :--- | :--- |
 ${rows}
 `;
-	writeIfChanged(join(dstSkills, "principles", "SKILL.md"), indexMd, updated, pluginRoot);
+		writeIfChanged(join(dstSkills, "principles", "SKILL.md"), indexMd, updated, pluginRoot);
+	}
 
-	// Remove skills deleted upstream
-	for (const entry of readdirSync(dstSkills, { withFileTypes: true })) {
-		if (!entry.isDirectory()) continue;
-		if (!expectedSkills.has(entry.name)) {
-			const full = join(dstSkills, entry.name);
-			rmSync(full, { recursive: true, force: true });
-			removed.push(relative(pluginRoot, full));
+	if (existsSync(dstSkills)) {
+		for (const entry of readdirSync(dstSkills, { withFileTypes: true })) {
+			if (!entry.isDirectory()) continue;
+			if (!expectedSkills.has(entry.name)) {
+				const full = join(dstSkills, entry.name);
+				rmSync(full, { recursive: true, force: true });
+				removed.push(relative(pluginRoot, full));
+			}
 		}
 	}
 }
 
-function mapAgentTools(rawTools: string | undefined, agentName: string): string[] {
+function mapAgentTools(rawTools: string | undefined): string[] {
 	if (!rawTools) {
-		return agentName === "deep-reviewer" ? ["read_file", "run_command", "manage_task"] : ["read_file", "edit_file", "write_file", "run_command", "manage_task", "search_web"];
+		return ["read_file", "edit_file", "write_file", "run_command", "manage_task", "search_web"];
 	}
 	const mapped = new Set<string>();
 	for (const token of rawTools.split(/[,\s]+/).map((t) => t.trim().toLowerCase()).filter(Boolean)) {
@@ -265,18 +241,11 @@ function convertAgentMarkdown(raw: string, filename: string): string {
 	const match = /^---\n([\s\S]*?)\n---\n?([\s\S]*)$/.exec(raw);
 	if (!match) return raw;
 	const fm = match[1];
-	let body = match[2];
+	const body = match[2];
 	const name = /^name:\s*(.+)$/m.exec(fm)?.[1]?.trim() || basename(filename, ".md");
-	let desc = /^description:\s*(.+)$/m.exec(fm)?.[1]?.trim() || "";
+	const desc = /^description:\s*(.+)$/m.exec(fm)?.[1]?.trim() || "";
 	const toolsRaw = /^tools:\s*(.+)$/m.exec(fm)?.[1]?.trim();
-	const tools = mapAgentTools(toolsRaw, name);
-
-	if (name === "comment-sicko") {
-		desc = desc
-			.replace("The main session spawns it from skill://no-comments before review or ship.", "Spawn from the no-comments skill before review or ship.")
-			.replace("It reports kill and MUST KILL flags and never edits.", "Reports KILL and MUST KILL flags and never edits.");
-		body = body.replace("read `skill://why` and apply it to that symbol", "apply the `why` skill to that symbol");
-	}
+	const tools = mapAgentTools(toolsRaw);
 
 	return `---
 name: ${name}
@@ -291,41 +260,35 @@ ${body}`;
 function syncAgents(sourceRepo: string, pluginRoot: string, updated: string[], removed: string[]): void {
 	const srcAgents = join(sourceRepo, "agent", "agents");
 	const dstAgents = join(pluginRoot, "agents");
-	if (!existsSync(srcAgents)) return;
-	mkdirSync(dstAgents, { recursive: true });
+	const srcFiles = existsSync(srcAgents) ? readdirSync(srcAgents).filter((f) => f.endsWith(".md")).sort() : [];
+	if (srcFiles.length === 0 && !existsSync(dstAgents)) return;
 
 	const expected = new Set<string>();
-	for (const file of readdirSync(srcAgents).filter((f) => f.endsWith(".md")).sort()) {
+	if (srcFiles.length > 0) mkdirSync(dstAgents, { recursive: true });
+	for (const file of srcFiles) {
 		expected.add(file);
 		const converted = convertAgentMarkdown(readFileSync(join(srcAgents, file), "utf8"), file);
 		writeIfChanged(join(dstAgents, file), converted, updated, pluginRoot);
 	}
-	for (const file of readdirSync(dstAgents).filter((f) => f.endsWith(".md"))) {
-		if (!expected.has(file)) {
-			const full = join(dstAgents, file);
-			rmSync(full, { force: true });
-			removed.push(relative(pluginRoot, full));
+	if (existsSync(dstAgents)) {
+		for (const file of readdirSync(dstAgents).filter((f) => f.endsWith(".md"))) {
+			if (!expected.has(file)) {
+				const full = join(dstAgents, file);
+				rmSync(full, { force: true });
+				removed.push(relative(pluginRoot, full));
+			}
 		}
 	}
 }
 
-function convertGlobRule(raw: string, filename: string): string {
+function convertGlobRule(raw: string): string {
 	const match = /^---\n([\s\S]*?)\n---\n?([\s\S]*)$/.exec(raw);
 	if (!match) return raw;
 	const fm = match[1];
-	let body = match[2].replace(/^\n*/, "");
+	const body = match[2].replace(/^\n*/, "");
 	const scopeLine = /^scope:\s*"([^"]+)"/m.exec(fm)?.[1] ?? "";
 	const globs = [...new Set([...scopeLine.matchAll(/tool:(?:edit|write)\(([^)]+)\)/g)].map((m) => (m[1].startsWith("**/") ? m[1] : `**/${m[1]}`)))];
 	const globsStr = globs.join(", ");
-
-	if (filename === "typescript.md") {
-		body = body.replace(
-			"`skill://typescript-best-practices/references/patterns.md`",
-			"`~/.gemini/config/plugins/harness-foundation/skills/typescript-best-practices/references/patterns.md`",
-		);
-	} else if (filename === "tests.md") {
-		body = body.replace("`skill://tdd`", "skill `tdd`").replace("`skill://pbt`", "skill `pbt`");
-	}
 
 	return `---
 trigger: glob
@@ -342,7 +305,7 @@ function syncGlobRules(sourceRepo: string, pluginRoot: string, updated: string[]
 	for (const file of GLOB_RULE_FILES) {
 		const src = join(srcRules, file);
 		if (!existsSync(src)) continue;
-		const converted = convertGlobRule(readFileSync(src, "utf8"), file);
+		const converted = convertGlobRule(readFileSync(src, "utf8"));
 		writeIfChanged(join(dstRules, file), converted, updated, pluginRoot);
 	}
 }
@@ -431,12 +394,12 @@ export function main(): void {
 		console.log(JSON.stringify(result, null, 2));
 	} else if (result.updated.length > 0 || result.removed.length > 0) {
 		process.stderr.write(
-			`[harness-foundation] Antigravity plugin synced (${result.commit.slice(0, 7)}): ${result.updated.length} updated, ${result.removed.length} removed.\n`,
+			`[dotz-core] Antigravity plugin synced (${result.commit.slice(0, 7)}): ${result.updated.length} updated, ${result.removed.length} removed.\n`,
 		);
 	}
 	if (result.driftedCoreFiles.length > 0) {
 		process.stderr.write(
-			`[harness-foundation] Core rule files changed upstream (${result.driftedCoreFiles.join(", ")}). Review rules/harness-core.md & rules/routines.md, then run: bun ~/.gemini/config/plugins/harness-foundation/hooks/gate-ctl.ts ack-core\n`,
+			`[dotz-core] Core rule files changed upstream (${result.driftedCoreFiles.join(", ")}). Review your plugin core rules, then run: gate-ctl.ts ack-core\n`,
 		);
 	}
 }

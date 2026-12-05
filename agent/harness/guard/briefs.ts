@@ -18,8 +18,8 @@ const MAX_BRIEF_FILE_BYTES = 64 * 1024;
 export const BUDGET_MARKER = "[orchestrator-guard]";
 /** The answer and context budget appended to every worker brief. */
 export const BUDGET_LINE = `${BUDGET_MARKER} Final answer: at most 800 characters - outcome, changed paths, verification, blockers. Context budget 400K tokens; if you near it, stop and hand back partial findings.`;
-/** The footer appended to every worker brief: the budget line, then a pointer to the worker rules. */
-export const BRIEF_FOOTER = `${BUDGET_LINE}\nRead skill://ulw/worker.md before anything else.`;
+/** The footer appended to every worker brief: the answer and context budget line. */
+export const BRIEF_FOOTER = BUDGET_LINE;
 
 /** Whether `cwd` is inside a git work tree. Isolation needs one; outside it an isolated worker cannot start, so writing workers run in place there. */
 export function inGitRepo(cwd: string): boolean {

@@ -27,9 +27,6 @@ import { isRecord, message, replyText } from "./util.ts";
 
 const SESSION_CHANGES_BUDGET_MS = 20_000;
 const SYSTEM_PROMPT = /^\s*(?:<system|done-gate:|session-restart:|\[peer message from )/;
-const ULW_NUDGE =
-	"done-gate: this session hands source writes to a worker, applies a patch, or edits more than three source files, and has not read skill://ulw. The router (rules/routines.md) reads skill://ulw and the playbook it picks first for HEAVY work: an auth, security, schema, concurrency or external-integration fact, more than three files, an unattended or multi-step run, or the keyword ulw. Read them now before going on.";
-const ULW_SOURCE_FILES = 3;
 const OVNFS_LAND = /(?:^|[\s;&|(])ovnfs\s+land\b([^;&|\n]*)/g;
 
 function ownSlotLanded(cwd: string, input: Record<string, unknown>): string | undefined {
@@ -179,14 +176,7 @@ export function createDoneGate(stages: Stages = realStages, deliver?: Deliver, s
 				}
 				const where = event.toolName === "bash" ? [cwd, ...bashDirs(input, cwd)] : [cwd];
 				const edited = editedPaths(event.toolName, input, cwd);
-				if (state.skills.has("ulw")) state.ulwRead = true;
-				const delegates = delegatesWrites(event.toolName ?? "", input);
-				if (delegates) state.delegated = true;
-				for (const file of edited) if (isSourceFile(file)) state.sourcesEdited.add(file);
-				if (!inDotz() && !state.nudgedUlw && !state.ulwRead && (delegates || state.sourcesEdited.size > ULW_SOURCE_FILES)) {
-					state.nudgedUlw = true;
-					nudge = { additionalContext: ULW_NUDGE };
-				}
+				if (delegatesWrites(event.toolName ?? "", input)) state.delegated = true;
 				const wrote = state.interimLanguage;
 				const user = userScriptOf(state);
 				if (wrote !== undefined && user !== undefined) {

@@ -48,28 +48,29 @@ describe("roleEffortIn and agentRoleIn", () => {
 
 describe("deepBudgetProblem", () => {
 	const lim = (remaining: number, id = "anthropic:7d_fable") => [{ id, amount: { remaining } }];
+	const fable = "anthropic/claude-fable-5-2:xhigh";
 	test("blocks deep spawns under margin", () => {
-		expect(deepBudgetProblem(lim(9), "deep-reviewer", undefined)).toContain("9%");
+		expect(deepBudgetProblem(lim(9), "task", fable)).toContain("9%");
 		expect(deepBudgetProblem(lim(3, "claude:7d_fable"), "task", "anthropic/claude-Fable-1")).toBeDefined();
 	});
 	test("passes at/above margin, absent limit, non-deep spawn", () => {
-		expect(deepBudgetProblem(lim(10), "deep-reviewer", undefined)).toBeUndefined();
-		expect(deepBudgetProblem(lim(50), "deep-reviewer", undefined)).toBeUndefined();
-		expect(deepBudgetProblem([], "deep-reviewer", undefined)).toBeUndefined();
-		expect(deepBudgetProblem([{ id: "anthropic:7d_fable" }], "deep-reviewer", undefined)).toBeUndefined();
+		expect(deepBudgetProblem(lim(10), "task", fable)).toBeUndefined();
+		expect(deepBudgetProblem(lim(50), "task", fable)).toBeUndefined();
+		expect(deepBudgetProblem([], "task", fable)).toBeUndefined();
+		expect(deepBudgetProblem([{ id: "anthropic:7d_fable" }], "task", fable)).toBeUndefined();
 		expect(deepBudgetProblem(lim(1), "task", "anthropic/claude-sonnet-5")).toBeUndefined();
 		expect(deepBudgetProblem(lim(1), undefined, undefined)).toBeUndefined();
 	});
 	test("the id omp usage reports for the 7d fable window", () => {
-		expect(deepBudgetProblem(lim(5, "anthropic:7d:fable"), "deep-reviewer", undefined)).toContain("5%");
-		expect(deepBudgetProblem(lim(50, "anthropic:7d:fable"), "deep-reviewer", undefined)).toBeUndefined();
+		expect(deepBudgetProblem(lim(5, "anthropic:7d:fable"), "task", fable)).toContain("5%");
+		expect(deepBudgetProblem(lim(50, "anthropic:7d:fable"), "task", fable)).toBeUndefined();
 	});
 	test("a Mythos model fills the Fable window, so its spawn is blocked under margin like a Fable one", () => {
 		expect(deepBudgetProblem(lim(3, "anthropic:7d:fable"), "task", "anthropic/claude-mythos-5-2:max")).toContain("3%");
 		expect(deepBudgetProblem(lim(50, "anthropic:7d:fable"), "task", "anthropic/claude-mythos-5-2:max")).toBeUndefined();
 	});
 	test("custom margin", () => {
-		expect(deepBudgetProblem(lim(20), "deep-reviewer", undefined, 25)).toBeDefined();
+		expect(deepBudgetProblem(lim(20), "task", fable, 25)).toBeDefined();
 	});
 });
 
@@ -230,8 +231,8 @@ describe("the spawn rules through the orchestrator-guard hook", () => {
 			const first = await guard.emit("tool_call", spawn(brief()), main);
 			expect(first?.block).toBeUndefined();
 			const text = taskText(first);
-			expect(text.split("Read skill://ulw/worker.md before anything else.")).toHaveLength(2);
 			expect(text.split("[orchestrator-guard] Final answer")).toHaveLength(2);
+			expect(text).not.toContain("worker.md");
 
 			const second = await guard.emit("tool_call", spawn({ ...brief(), task: text }), main);
 			expect(taskText(second)).toBe(text);
@@ -253,10 +254,10 @@ describe("the spawn rules through the orchestrator-guard hook", () => {
 		});
 		test("an agent definition's @role gives its effort", async () => {
 			fakeOmp(80, 80);
-			writeHome({ "config.yml": config, "agents/deep-reviewer.md": '---\nname: deep-reviewer\nmodel: "@plan"\n---\nbody' });
+			writeHome({ "config.yml": config, "agents/planner.md": '---\nname: planner\nmodel: "@plan"\n---\nbody' });
 			const guard = loadGuard();
-			expect((await guard.emit("tool_call", spawn(brief({ agent: "deep-reviewer", effort: "xhigh" })), main))?.block).toBeUndefined();
-			expect((await guard.emit("tool_call", spawn(brief({ agent: "deep-reviewer", effort: "max" })), main))?.block).toBe(true);
+			expect((await guard.emit("tool_call", spawn(brief({ agent: "planner", effort: "xhigh" })), main))?.block).toBeUndefined();
+			expect((await guard.emit("tool_call", spawn(brief({ agent: "planner", effort: "max" })), main))?.block).toBe(true);
 		});
 		test("an undeterminable role effort never blocks", async () => {
 			fakeOmp(80, 80);
@@ -353,8 +354,12 @@ describe("the spawn rules through the orchestrator-guard hook", () => {
 	describe("the fable gate", () => {
 		test("blocks a deep-tier spawn at 5% left on the 7d fable window", async () => {
 			fakeOmp(80, 5);
+			writeHome({
+				"config.yml": "modelRoles:\n  task: anthropic/claude-sonnet-5-5:high\n  plan: anthropic/claude-fable-5-2:high\n",
+				"agents/planner.md": '---\nname: planner\nmodel: "@plan"\n---\nbody',
+			});
 			const guard = loadGuard();
-			const blocked = await guard.emit("tool_call", spawn(brief({ agent: "deep-reviewer" })), main);
+			const blocked = await guard.emit("tool_call", spawn(brief({ agent: "planner" })), main);
 			expect(blocked?.block).toBe(true);
 			expect(blocked?.reason).toContain("fable 7d");
 			expect(blocked?.reason).toContain("5%");

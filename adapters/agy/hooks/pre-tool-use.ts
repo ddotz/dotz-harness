@@ -80,7 +80,7 @@ await runHook<PreToolUseInput, PreToolDecision>("PreToolUse", { decision: "allow
 			if (streak.block) {
 				state.failures.blocked = true;
 				saveConversationState(state, needsTexts);
-				return { decision: "deny", reason: `harness-foundation: ${streak.block}` };
+				return { decision: "deny", reason: `dotz-core: ${streak.block}` };
 			}
 		}
 		const callId = String(input.toolCall?.id ?? "");

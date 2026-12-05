@@ -133,8 +133,7 @@ export interface PendingCall {
  * asking the user something in its text instead of the `ask` tool (`askedAsk`), for listing known unfixed items in a run that edited files (`askedLeftover`) and for not being a final report in the user's language (`askedReport`), the script of its last message when that was not the user's language and no tool call has told it yet (`interimLanguage`), how many such messages a tool call told it about (`interimWrong`), the checks its last refusal only
  * waited for, so the last reply answers that wait and not the user (`waitedFor`, empty otherwise), and what the next
  * `agent_start` is (`next`). Kept across runs: the token that marks this session as the owner of the check runs it claims for other sessions (`owner`), the language the user last asked the report in explicitly (`askedScript`), the
- * script of the user's last prompt (`userScript`), the non-latin script the user last wrote a prompt mostly in (`firmScript`, which a latin prompt does not replace), whether the session read skill://ulw (`ulwRead`), and whether it was reminded of the
- * ulw router at a HEAVY step made without it (`nudgedUlw`: a write handed to a worker or a patch applied, or an edit that takes the run past three source files). Per run: whether the run handed writes to a worker or applied a patch (`delegated`, logged on the row) and the source files it edited (`sourcesEdited`). Per run too, and read only by the edit feedback, never by a stop:
+ * script of the user's last prompt (`userScript`), and the non-latin script the user last wrote a prompt mostly in (`firmScript`, which a latin prompt does not replace). Per run: whether the run handed writes to a worker or applied a patch (`delegated`, logged on the row). Per run too, and read only by the edit feedback, never by a stop:
  * the heads-ups the run's tool results already carried, by notice slot with its signature (`told`, see `noticeKey` in feedback.ts).
  * Landing a main checkout (slot): whether this run already refused a stop for its landing, because the folder's branch moved or the
  * stages found something in the slot's unlanded commits (`landRefused`, per run), and the slot and stamp of a stop let through while
@@ -173,9 +172,6 @@ export interface State {
 	askedGate: Set<string>;
 	askedAsk: boolean;
 	askedLeftover: boolean;
-	nudgedUlw: boolean;
-	ulwRead: boolean;
-	sourcesEdited: Set<string>;
 	delegated: boolean;
 	askedReport: boolean;
 	waitedFor: string[];
@@ -251,10 +247,7 @@ export const newState = (): State => ({
 	askedAsk: false,
 	askedLeftover: false,
 	askedReport: false,
-	nudgedUlw: false,
 	interimWrong: 0,
-	ulwRead: false,
-	sourcesEdited: new Set(),
 	delegated: false,
 	waitedFor: [],
 	owner: randomUUID(),
@@ -288,7 +281,6 @@ export function endRun(state: State): void {
 	state.pending.clear();
 	state.sourceWrites.clear();
 	state.delegated = false;
-	state.sourcesEdited.clear();
 	state.evidenceAt = undefined;
 	state.asked.clear();
 	state.askedGate.clear();

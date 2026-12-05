@@ -45,11 +45,11 @@ function makeRepo(files: Record<string, string> = {}): TestRepo {
 }
 
 function check(repo: TestRepo, files: string[], extra: Partial<EscapeInput> = {}): Promise<Finding[]> {
-	return escapeFindings({ repo: repo.dir, base: repo.base, files, ...extra });
+	return escapeFindings({ repo: repo.dir, base: repo.base, files, noComments: true, ...extra });
 }
 
 function scan(repo: TestRepo, files: string[], extra: Partial<EscapeInput> = {}): Promise<EscapeScan> {
-	return escapeScan({ repo: repo.dir, base: repo.base, files, ...extra });
+	return escapeScan({ repo: repo.dir, base: repo.base, files, noComments: true, ...extra });
 }
 
 function src(...lines: string[]): string {
@@ -204,7 +204,7 @@ describe("escapeScan reports the accepted why comments", () => {
 	test("an accepted why comment is listed with its file and line", async () => {
 		const repo = makeRepo();
 		repo.write("scan/a.ts", src("export const a = 1;", "// why(protocol): header names are case-insensitive per RFC 9110", "export const b = 2;"));
-		const scanned = await escapeScan({ repo: repo.dir, base: repo.base, files: ["scan/a.ts"] });
+		const scanned = await scan(repo, ["scan/a.ts"]);
 		expect(scanned.findings).toEqual([]);
 		expect(scanned.accepted).toEqual([{ file: "scan/a.ts", line: 2, text: "why(protocol): header names are case-insensitive per RFC 9110" }]);
 	});
@@ -212,7 +212,7 @@ describe("escapeScan reports the accepted why comments", () => {
 	test("a refused why comment is a finding and is not listed", async () => {
 		const repo = makeRepo();
 		repo.write("scan/b.ts", src('// why(vendor): legacy importer\'s off-by-one emits "" for zero counts, so the caller pads', "export const a = 1;"));
-		const scanned = await escapeScan({ repo: repo.dir, base: repo.base, files: ["scan/b.ts"] });
+		const scanned = await scan(repo, ["scan/b.ts"]);
 		expect(summary(scanned.findings)).toEqual(["comment 1"]);
 		expect(scanned.accepted).toEqual([]);
 	});
@@ -227,7 +227,7 @@ describe("escapeScan reports the accepted why comments", () => {
 	test("a doc comment, a directive and a plain comment are not listed", async () => {
 		const repo = makeRepo();
 		repo.write("scan/c.ts", src("// @ts-check", "/** Adds two numbers. */", "export function add(a: number, b: number) {", "\treturn a + b;", "}", "// excuse"));
-		const scanned = await escapeScan({ repo: repo.dir, base: repo.base, files: ["scan/c.ts"] });
+		const scanned = await scan(repo, ["scan/c.ts"]);
 		expect(summary(scanned.findings)).toEqual(["comment 6"]);
 		expect(scanned.accepted).toEqual([]);
 	});
@@ -235,7 +235,7 @@ describe("escapeScan reports the accepted why comments", () => {
 	test("a why comment that was already in the base is not listed", async () => {
 		const repo = makeRepo({ "scan/d.ts": src("// why(protocol): header names are case-insensitive per RFC 9110", "export const a = 1;") });
 		repo.write("scan/d.ts", src("// why(protocol): header names are case-insensitive per RFC 9110", "export const a = 1;", "export const b = 2;"));
-		const scanned = await escapeScan({ repo: repo.dir, base: repo.base, files: ["scan/d.ts"] });
+		const scanned = await scan(repo, ["scan/d.ts"]);
 		expect(scanned).toEqual({ findings: [], accepted: [], unscanned: [] });
 	});
 
@@ -243,7 +243,7 @@ describe("escapeScan reports the accepted why comments", () => {
 		const repo = makeRepo();
 		repo.write("scan/z.ts", src("export const z = 1;", "// why(spec): RFC 9110 header names are case-insensitive"));
 		repo.write("scan/y.py", src("y = 1", "# why(platform): Windows has no fork so spawn is used, see man fork(2)", "# why(spec): RFC 9110 header names are case-insensitive"));
-		const scanned = await escapeScan({ repo: repo.dir, base: repo.base, files: ["scan/z.ts", "scan/y.py"] });
+		const scanned = await scan(repo, ["scan/z.ts", "scan/y.py"]);
 		expect(scanned.accepted.map(item => `${item.file}:${item.line}`)).toEqual(["scan/y.py:2", "scan/y.py:3", "scan/z.ts:2"]);
 	});
 
@@ -251,7 +251,7 @@ describe("escapeScan reports the accepted why comments", () => {
 		const repo = makeRepo();
 		repo.write("scan/e.ts", src("// excuse", "// why(protocol): header names are case-insensitive per RFC 9110", "export const a = 1; // trailing"));
 		repo.write(".omp/gate.json", json({ checks: [] }));
-		const input = { repo: repo.dir, base: repo.base, files: ["scan/e.ts", ".omp/gate.json"] };
+		const input = { repo: repo.dir, base: repo.base, files: ["scan/e.ts", ".omp/gate.json"], noComments: true };
 		const scanned = await escapeScan(input);
 		expect(scanned.findings.length).toBeGreaterThan(0);
 		expect(await escapeFindings(input)).toEqual(scanned.findings);
@@ -879,8 +879,8 @@ describe("base text: added lines are measured against what the file held at the 
 		const emptyTree = git(dir, "hash-object", "-t", "tree", "/dev/null");
 		git(dir, "add", "-A");
 		git(dir, "commit", "-q", "-m", "first");
-		expect(summary(await escapeFindings({ repo: dir, base: emptyTree, files: ["a.ts"] }))).toEqual(["comment 1"]);
-		expect(await escapeFindings({ repo: dir, base: emptyTree, files: ["a.ts"], baseText: async () => text })).toEqual([]);
+		expect(summary(await escapeFindings({ repo: dir, base: emptyTree, files: ["a.ts"], noComments: true }))).toEqual(["comment 1"]);
+		expect(await escapeFindings({ repo: dir, base: emptyTree, files: ["a.ts"], noComments: true, baseText: async () => text })).toEqual([]);
 	});
 
 	test("history a merge brings in is not the session's (d)", async () => {
@@ -1832,5 +1832,30 @@ describe("formatFindings", () => {
 
 	test("no findings print nothing", () => {
 		expect(formatFindings([])).toBe("");
+	});
+});
+
+describe("DONE_GATE_NO_COMMENTS opt-in toggle", () => {
+	test("plain comments are allowed by default while suppressions, skipped tests, and weakened gates remain refused; DONE_GATE_NO_COMMENTS=1 enables comment refusal", async () => {
+		const repo = makeRepo({
+			".omp/gate.json": json({ checks: [{ name: "unit", command: "bun test", paths: ["src/**"] }] }),
+		});
+		repo.write("src/app.ts", src("// plain explanation", "// @ts-ignore hide error", "export const a = 1;"));
+		repo.write("src/app.test.ts", src('test.skip("later", () => {});'));
+		repo.write(".omp/gate.json", json({ checks: [] }));
+
+		const prev = process.env.DONE_GATE_NO_COMMENTS;
+		delete process.env.DONE_GATE_NO_COMMENTS;
+		try {
+			const defaultOff = await escapeFindings({ repo: repo.dir, base: repo.base, files: ["src/app.ts", "src/app.test.ts", ".omp/gate.json"] });
+			expect(defaultOff.map(f => f.class)).toEqual(["weakened-gate", "skipped-test", "suppression"]);
+
+			process.env.DONE_GATE_NO_COMMENTS = "1";
+			const optIn = await escapeFindings({ repo: repo.dir, base: repo.base, files: ["src/app.ts", "src/app.test.ts", ".omp/gate.json"] });
+			expect(optIn.map(f => f.class)).toEqual(["weakened-gate", "skipped-test", "comment", "suppression"]);
+		} finally {
+			if (prev === undefined) delete process.env.DONE_GATE_NO_COMMENTS;
+			else process.env.DONE_GATE_NO_COMMENTS = prev;
+		}
 	});
 });

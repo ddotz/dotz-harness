@@ -4,11 +4,10 @@ import { BUDGET_MARKER, checkoutRoots, inGitRepo, relativizeRoots } from "../../
 const WHOLE_SUITE =
 	/(?<!\b(?:not|never|no|without)\s+(?:(?:run|running)\s+)?(?:the\s+)?)\b(?:whole|full|entire)\s+(?:test\s+)?suite\b|(?:테스트|스위트|suite|bun test).{0,3}전체|전체.{0,3}(?:테스트|스위트|suite|bun test)/i;
 const SKIP_SUBAGENT_TYPES = new Set(["browser", "image-generator"]);
-const READONLY_SUBAGENT_TYPES = new Set(["research", "comment-sicko", "deep-reviewer"]);
+const READONLY_SUBAGENT_TYPES = new Set(["research"]);
 
 const BUDGET_LINE = `${BUDGET_MARKER} Final answer: at most 800 characters - outcome, changed paths, verification, blockers.`;
-const DEFAULT_FOOTER = `${BUDGET_LINE}\nRead skill://ulw/worker.md before anything else.`;
-const workerFooter = () => (inDotz() ? BUDGET_LINE : DEFAULT_FOOTER);
+const workerFooter = () => BUDGET_LINE;
 
 export interface BriefVerdict {
 	deny?: string;
@@ -35,7 +34,7 @@ export function checkAgyWorkerCall(toolName: string, args: Record<string, unknow
 		const isWriter = !READONLY_SUBAGENT_TYPES.has(typeName);
 		const problems = validateBriefText(prompt, isWriter, `invoke_subagent(${typeName || "subagent"})`);
 		if (problems.length > 0) {
-			return { deny: `Worker brief rejected by harness-foundation:\n- ${problems.join("\n- ")}\nRewrite the Prompt and retry.` };
+			return { deny: `Worker brief rejected by dotz-core:\n- ${problems.join("\n- ")}\nRewrite the Prompt and retry.` };
 		}
 		let nextPrompt = prompt.includes(BUDGET_MARKER) ? prompt : `${prompt}\n\n${workerFooter()}`;
 		const workspace = String(args.Workspace ?? args.workspace ?? "inherit");
@@ -53,7 +52,7 @@ export function checkAgyWorkerCall(toolName: string, args: Record<string, unknow
 		const isWriter = workspace === "share" || workspace === "branch";
 		const problems = validateBriefText(brief, isWriter, `swarm.add(${String(args.name ?? "worker")})`);
 		if (problems.length > 0) {
-			return { deny: `Worker brief rejected by harness-foundation:\n- ${problems.join("\n- ")}\nRewrite the brief and retry.` };
+			return { deny: `Worker brief rejected by dotz-core:\n- ${problems.join("\n- ")}\nRewrite the brief and retry.` };
 		}
 		let nextBrief = brief.includes(BUDGET_MARKER) ? brief : `${brief}\n\n${workerFooter()}`;
 		if (isWriter && inGitRepo(cwd)) {

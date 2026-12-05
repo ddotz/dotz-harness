@@ -1030,7 +1030,7 @@ describe("a main session in a checkout slot", () => {
 		const main = inSlot("main");
 		expect(await guard.emit("tool_call", call("write", { path: "web/x.js", content: "y" }), main)).toBeUndefined();
 		expect(await guard.emit("tool_call", call("bash", { command: `cat ${folder}/web/x.js` }, "c2"), main)).toBeUndefined();
-		expect(await guard.emit("tool_call", call("read", { path: "skill://ulw" }, "c3"), main)).toBeUndefined();
+		expect(await guard.emit("tool_call", call("read", { path: "skill://alpha" }, "c3"), main)).toBeUndefined();
 	});
 
 	test("a first redirect whose call fails is followed by the notice on the next redirect, a successful one by none", async () => {

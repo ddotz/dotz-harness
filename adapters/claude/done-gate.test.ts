@@ -35,19 +35,26 @@ function editTurn(session: string, dir: string, text: string) {
   expect(hook("post", call).code).toBe(0);
 }
 
-const stop = (session: string, dir: string, reply = "add.ts를 고쳤고 bun test로 확인했습니다.") =>
-  hook("stop", { session_id: session, cwd: dir, last_assistant_message: reply, background_tasks: [] });
+const stop = (session: string, dir: string, reply = "add.ts를 고쳤고 bun test로 확인했습니다.", extra: Record<string, string> = {}) =>
+  hook("stop", { session_id: session, cwd: dir, last_assistant_message: reply, background_tasks: [] }, extra);
 
-test("a new comment an edit added is refused at stop once, and the unchanged finding then passes with a notice", () => {
+test("a suppression an edit added is refused at stop once, and the unchanged finding then passes with a notice; plain comments require DONE_GATE_NO_COMMENTS=1", () => {
   const dir = repo();
   editTurn("s-comment", dir, "export function add(a: number, b: number): number {\n\t// add the numbers\n\treturn a + b;\n}\n");
   hook("post", { session_id: "s-comment", cwd: dir, tool_name: "Bash", tool_input: { command: "bun test" } });
   const texts = JSON.parse(readFileSync(join(home, "agent/claude-hooks/state/done-gate-s-comment.texts.json"), "utf8")) as Record<string, Record<string, string>>;
   expect(Object.values(texts)[0]["src/add.ts"]).toContain("return a + b;");
-  const first = stop("s-comment", dir);
+  expect(stop("s-comment", dir).out).toEqual({});
+  const optIn = stop("s-comment", dir, undefined, { DONE_GATE_NO_COMMENTS: "1" });
+  expect(optIn.out.decision).toBe("block");
+  expect(optIn.out.reason).toContain("src/add.ts");
+
+  editTurn("s-suppress", dir, "export function add(a: number, b: number): number {\n\t// @ts-ignore add the numbers\n\treturn a + b;\n}\n");
+  hook("post", { session_id: "s-suppress", cwd: dir, tool_name: "Bash", tool_input: { command: "bun test" } });
+  const first = stop("s-suppress", dir);
   expect(first.out.decision).toBe("block");
   expect(first.out.reason).toContain("src/add.ts");
-  const capped = stop("s-comment", dir);
+  const capped = stop("s-suppress", dir);
   expect(capped.out.decision).toBeUndefined();
   expect(capped.out.systemMessage).toContain("src/add.ts");
 });
@@ -72,7 +79,7 @@ test("gate-ok blocks the prompt and lets the next stop through once", () => {
 
 test("a prompt that arrives while the turn is still open keeps the turn's edits and reply language", () => {
   const dir = repo();
-  editTurn("s-open", dir, "export function add(a: number, b: number): number {\n\t// open turn\n\treturn a + b;\n}\n");
+  editTurn("s-open", dir, "export function add(a: number, b: number): number {\n\t// @ts-ignore open turn\n\treturn a + b;\n}\n");
   hook("post", { session_id: "s-open", cwd: dir, tool_name: "Bash", tool_input: { command: "bun test" } });
   expect(hook("stop", { session_id: "s-open", cwd: dir, last_assistant_message: "백그라운드 작업을 기다립니다.", background_tasks: [{ status: "running" }] }).out).toEqual({});
   hook("prompt", { session_id: "s-open", cwd: dir, prompt: "Background agent finished: report attached." });
@@ -107,11 +114,11 @@ test("open todos keep the session going until they are done or the cap", () => {
 test("a file another process changed is not judged; a file this session's Bash call wrote is", () => {
   const dir = repo();
   hook("prompt", { session_id: "s-shell", cwd: dir, prompt: "확인해" });
-  writeFileSync(join(dir, "src/other.ts"), "// another session's comment\nexport const other = 1;\n");
+  writeFileSync(join(dir, "src/other.ts"), "// @ts-ignore another session\nexport const other = 1;\n");
   expect(stop("s-shell", dir, "확인했습니다.").out).toEqual({});
   const bash = { session_id: "s-shell", cwd: dir, tool_name: "Bash", tool_use_id: "b1", tool_input: { command: "cat > src/shell.ts" } };
   hook("pre", bash);
-  writeFileSync(join(dir, "src/shell.ts"), "// written by this session\nexport const shell = 1;\n");
+  writeFileSync(join(dir, "src/shell.ts"), "// @ts-ignore written by this session\nexport const shell = 1;\n");
   hook("post", bash);
   const refused = stop("s-shell", dir, "확인했습니다.");
   expect(refused.out.reason).toContain("src/shell.ts:1");

@@ -1,5 +1,5 @@
 {
-  "harness-foundation": {
+  "dotz-core": {
     "SessionStart": [
       {
         "type": "command",

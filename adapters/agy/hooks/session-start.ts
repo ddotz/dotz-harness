@@ -14,7 +14,7 @@ await runHook<BaseHookInput, SessionStartOutput>("SessionStart", {}, async (inpu
 		try {
 			const synced = syncPlugin();
 			if (synced.driftedCoreFiles.length > 0) {
-				driftNotice = `harness-foundation sync: upstream core rules changed (${synced.driftedCoreFiles.join(", ")}). Review ~/.gemini/config/plugins/harness-foundation/rules/harness-core.md and rules/routines.md for updates, then run \`bun ~/.gemini/config/plugins/harness-foundation/hooks/gate-ctl.ts ack-core\`.`;
+				driftNotice = `dotz-core sync: upstream core rules changed (${synced.driftedCoreFiles.join(", ")}). Review your plugin core rules for updates, then run \`gate-ctl.ts ack-core\`.`;
 			}
 		} catch (error) {
 			logHookError("SessionStart sync", error);

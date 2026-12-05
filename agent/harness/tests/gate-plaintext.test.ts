@@ -12,7 +12,6 @@ useGateFixtures();
 const COMMIT = "bd00b6c209c6ae9786c09fef7dd251b3bde65e64";
 const NEWER = "a8b38b745c3710dc95298ce70313f9ab60a2b881";
 const TABLE = "| name | value |\n|---|---|\n| a | 1 |";
-const EXCUSE = "// workaround for the broken parser\n";
 const text = (value: string) => ({ type: "text", text: value });
 
 async function say(s: Session, ...blocks: unknown[]): Promise<void> {
@@ -147,7 +146,7 @@ describe("done gate rows carry the harness commit", () => {
 		const s = session(fx);
 		await s.prompt();
 		await s.call("edit", { path: join(fx.root, "src/a.ts") });
-		edit(fx, "src/a.ts", `${EXCUSE}export const a = 2;\n`);
+		edit(fx, "src/a.ts", "// @ts-ignore\nexport const a = 2;\n");
 		await say(s, text("Done."));
 		expect((await s.stop())?.decision).toBe("block");
 		edit(fx, "src/a.ts", "export const a = 2;\n");

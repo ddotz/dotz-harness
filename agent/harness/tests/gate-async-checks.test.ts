@@ -6,7 +6,7 @@ import { readPassed } from "../gate/log.ts";
 import { appears, commitGate, countCommand, dies, edit, eventually, fixture, otherNotices, outcomes, pidFile, pidOf, refusedFor, releaseCheck, rows, runs, say, session, sessionFileOf, useGateFixtures, waitForFile, waitForSilence } from "./done-gate-fixture";
 import type { Fixture, Session } from "./done-gate-fixture";
 
-useGateFixtures();
+useGateFixtures({ noComments: true });
 
 const PROMPT = "Please fix the constant in src/a.ts";
 const REPORT = "I changed the constant in src/a.ts and ran the checks; nothing is left for you to do.";

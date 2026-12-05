@@ -63,16 +63,6 @@ export const PERSONAL_EXCEPTIONS: readonly PersonalException[] = [
 		pattern: "aside-browser",
 		reason: "the same guard message points at the aside CLI skill by name",
 	},
-	{
-		file: "skills/ulw/scripts/watch-pr/github.ts",
-		pattern: "email",
-		reason: "the parser of GitHub remote URLs matches the public `git@github.com:` and `ssh://git@github.com/` forms; `git@github.com` is GitHub's shared ssh user, not a person's address",
-	},
-	{
-		file: "skills/bombadil/SKILL.md",
-		pattern: "Kaku",
-		reason: "the skill states the platform fact that Bombadil's default Chrome launch crashes under the Kaku terminal",
-	},
 ];
 
 const EMAIL = /(?<![A-Za-z0-9._%+-])[A-Za-z0-9._%+-]+@([A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,})/g;

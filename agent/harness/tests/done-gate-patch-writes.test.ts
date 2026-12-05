@@ -5,7 +5,7 @@ import { movesBase, movesHistory } from "../gate/tool-paths.ts";
 import { fixture, git, put, rows, session, shimGit, sibling, useGateFixtures } from "./done-gate-fixture";
 import type { Fixture, Session } from "./done-gate-fixture";
 
-useGateFixtures();
+useGateFixtures({ noComments: true, strictForms: true });
 
 const BANNED = "// workaround for the broken parser\nexport function c(x: any) { return x * 2; }\nexport function d() { try { c(1); } catch {} }\n";
 const BANNED_FINDINGS = ["escape:comment", "defaults:type-escape", "defaults:swallowed-error"];

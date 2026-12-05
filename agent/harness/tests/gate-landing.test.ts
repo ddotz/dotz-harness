@@ -13,7 +13,7 @@ import { parseRow, summarize } from "../gate-stats.ts";
 import { eventually, fixture, git, put, registerWith, rows, say, session, shimGit, stops, useGateFixtures, waitForFile, waitForSilence } from "./done-gate-fixture";
 import type { Fixture, Session } from "./done-gate-fixture";
 
-useGateFixtures();
+useGateFixtures({ noComments: true, strictForms: true });
 
 const NAME = "main-repo-1";
 const PROMPT = "Please fix the constant in src/a.ts";

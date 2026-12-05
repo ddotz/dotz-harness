@@ -5,7 +5,7 @@ import { realStages } from "../gate/stages.ts";
 import { NOTHING_FOUND, commitGate, fixture, registerWith, rows, session, sibling, stops, useGateFixtures } from "./done-gate-fixture";
 import type { Fixture, Session } from "./done-gate-fixture";
 
-useGateFixtures();
+useGateFixtures({ noComments: true });
 
 const EXCUSE = "// workaround for the broken parser\n";
 const FIXED = "export const a = 2;\n";

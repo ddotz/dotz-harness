@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { fixture, lintKit, refusedFor, registerWith, rows, session, useGateFixtures } from "./done-gate-fixture";
 import type { Fixture, Session } from "./done-gate-fixture";
 
-useGateFixtures();
+useGateFixtures({ noComments: true, strictForms: true, mistakes: true });
 
 const savedRoots = process.env.DONE_GATE_TEMP_ROOTS;
 

@@ -6,7 +6,7 @@ Routing
 - Do questions, lookups, and fixes of three files or fewer yourself (edit, run the tests of those files, commit). Hand work of more than three files, or long, noisy, or parallelizable work, to workers via `task`.
 
 Workers
-- One goal per worker. Brief = goal, exact paths, evidence already known, what done looks like, what not to touch. A fresh worker knows nothing of this conversation: state every requirement and constraint that applies. The bar in the brief is the whole bar (`skill://ulw/worker.md`, appended by the guard).
+- One goal per worker. Brief = goal, exact paths, evidence already known, what done looks like, what not to touch. A fresh worker knows nothing of this conversation: state every requirement and constraint that applies. The bar in the brief is the whole bar: do not add unrequested gates or external actions beyond what the brief asks for.
 - A worker runs the tests of the files it changes; the main session runs the whole suite and the UI evidence once per batch of applied patches, before landing. A worker that stopped at its context limit was given too much: split the rest into smaller new workers.
 - Workers run on the task role's model: omit `effort` and `model`; `effort: "hi"` only for a retry named in the failed worker's family (`FooRetry`). Follow-ups are new workers. Wait with the blocking wait tool.
 - A writing worker's changes come back as a .patch (named in <merge-summary>): read it, `git apply` it, run the check yourself. Patches touching the same files: apply one, then `git apply --check` the next.
@@ -15,7 +15,7 @@ Workers
 
 Code
 - A defect you find in what you just changed is fixed in the same run; the final report lists an item only when something outside your reach blocks it, with that blocker.
-- A mistake found by the user or a review is opened with the `mistake` tool. The first time, fix the instance. When the same class happens again, open it with `repeat: true` and fix the class in the project repo (`skill://correct`).
+- A mistake found by the user or a review is opened with the `mistake` tool. The first time, fix the instance. When the same class happens again, open it with `repeat: true` and encode a check in the project repo (architecture, types, lint rule with a test, or regression test) so it cannot recur.
 
 State
 - Keep durable task state in files (plan, notes), not only in the conversation.

@@ -1,8 +1,9 @@
-# dotz-harness
+# dotz-core
 
-An omp coding harness as a repo: extensions, the done gate, the worker guard, rules, model roles, skills, and instruction
-files. A stock omp install plus this repo reproduces the same environment on any machine. It targets omp (installed via
-`SETUP.md`) and includes hook adapters for Claude Code and Antigravity under `adapters/`.
+A lightweight, methodology-neutral deterministic coding gate and autonomous-continuation core: extensions, the done gate,
+the worker guard, core rules, model roles, and instruction files. It bundles zero methodology skills so skill packs stay
+decoupled and optional. It targets omp (installed via `SETUP.md`) and includes hook adapters for Claude Code and Antigravity
+under `adapters/`.
 
 ## Set up a machine
 
@@ -13,20 +14,27 @@ Install omp, clone this repo, and ask your agent to follow `SETUP.md`. The final
 
 | path | what | installed |
 |---|---|---|
-| `agent/` | extensions, harness code (`harness/gate`, `harness/guard`), `RULES.md`, `config.yml`, agents, rules, skills, `AGENTS.md` | `~/.omp/agent/` |
-| `agent/skills/` | skills, one folder each | `~/.omp/agent/skills/` (part of `agent/`) |
-| `agent/AGENTS.md` | global instructions | `~/.omp/agent/AGENTS.md` |
+| `agent/` | extensions, harness code (`harness/gate`, `harness/guard`), `RULES.md`, `config.yml`, rules, `AGENTS.md` | `~/.omp/agent/` |
+| `agent/AGENTS.md` | global instructions and autonomous execution contract | `~/.omp/agent/AGENTS.md` |
 | `SETUP.md` | setup and shipping instructions | no |
 | `adapters/` | Claude Code and Antigravity hook adapters and their launcher | launchers only (`SETUP.md`) |
 | `.omp/`, `hooks/` | gate file, rule kit, and commit hooks for this repo | no |
 
 ## What the harness enforces
 
-`agent/harness/rule-coverage.md` lists every rule with the code and test that enforce it. In short: a main session cannot
-stop while its change holds new comments, lint suppressions, skipped tests, more swallowed errors or `any` than before, a
-failing check of the repo's gate file, a repeated recorded mistake still unresolved, or edited source with nothing run after
-it; markdown bold, headings, and tables in a reply are stripped on display instead of refused; workers cannot push, publish,
-or deploy.
+`agent/harness/rule-coverage.md` lists every rule with the code and test that enforce it.
+
+Always-on anti-cheat & deterministic safety:
+- A main session cannot stop while its change holds weakened gate files, lint/type suppressions, skipped tests, failing
+  checks of the repo's `.omp/gate.json`, failing project `.omp/lint/` rules, or edited source with nothing run after it.
+- Workers cannot push, publish, or deploy; protected paths and recursive globs cannot be deleted; verify `manifest.json`
+  files cannot be written directly.
+- Markdown bold, headings, and tables in a terminal reply are stripped on display instead of refused.
+
+Opt-in style & process toggles (OFF by default):
+- `DONE_GATE_NO_COMMENTS=1`: refuse new non-doc, non-`why(...)` comments on added lines.
+- `DONE_GATE_STRICT_FORMS=1`: refuse net new `any` (outside tests) and swallowed errors (`catch {}`, `.catch(() => {})`).
+- `DONE_GATE_MISTAKES=1`: block stopping on repeated unresolved mistake obligations.
 
 ## Working on it
 
@@ -38,25 +46,20 @@ Freeze until 2026-12-09: a commit may not add lines net under `agent/`; `hooks/p
 logged incident is the one exception (`HARNESS_FREEZE_INCIDENT=<log path or id>`).
 
 The Claude Code and Antigravity hooks are adapters in `adapters/claude/` and `adapters/agy/`, which import the core by
-relative path. Their host directories (`~/.claude/hooks`, `~/.gemini/config/plugins/harness-foundation/hooks`) hold only
-copies of `adapters/launcher.ts` and two-line stubs, which run the adapters from a snapshot of the HEAD commit, so a change
-reaches them when it is committed, not when it is saved; `HARNESS_WORKING_TREE=1` makes a hook load the working tree
-instead. The commit hook typechecks the adapters with the core and runs their tests, so a core change that breaks them
-is refused there. `adapters/claude/hooks.json` wires the three Claude Code adapters (`bash-guard`, `bash-outcome`,
-`done-gate`) in plugin format for a host that ships its own copy and runs them directly; the guards' bun-only and
-Chrome/Playwright refusals stay off unless that copy's `machine-rules.json` turns them on.
+relative path. Their host directories (`~/.claude/hooks`, `~/.gemini/config/plugins/dotz-core/hooks`) hold only copies of
+`adapters/launcher.ts` and two-line stubs, which run the adapters from a snapshot of the HEAD commit, so a change reaches
+them when it is committed, not when it is saved; `HARNESS_WORKING_TREE=1` makes a hook load the working tree instead. The
+commit hook typechecks the adapters with the core and runs their tests, so a core change that breaks them is refused there.
+`adapters/claude/hooks.json` wires the three Claude Code adapters (`bash-guard`, `bash-outcome`, `done-gate`) in plugin
+format for a host that ships its own copy and runs them directly; the guards' bun-only and Chrome/Playwright refusals stay
+off unless that copy's `machine-rules.json` turns them on.
 
-## The author's defaults
-
-Some choices are the author's and you may want to change them:
+## Defaults you may want to change
 
 - `agent/config.yml`: the model of each role (`modelRoles`) and the memory backend (`memory`, `mnemopi`).
-- Many skills (`ulw` and its playbooks, `bro`, `ketchup`, `teach` and others) tell the agent to reply in Korean, and some
-  guard refusals are worded in Korean.
 - The bun-only and no-Chrome rules, and the notice and reply language, are opt-in machine rules, off until a machine's
   `machine-rules.json` turns them on (`SETUP.md`, section "Machine rules").
 
 ## License
 
-MIT — see [LICENSE](LICENSE). Third-party components and their licenses are listed in
-[THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+MIT — see [LICENSE](LICENSE). Third-party notices are in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).

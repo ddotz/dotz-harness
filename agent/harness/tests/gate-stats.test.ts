@@ -31,24 +31,21 @@ test("the span reports the hours the counted rows cover, not the window asked fo
 	expect(countable(sandbox)).toEqual({ rows: [], excluded: sandbox.length, spanHours: 0 });
 });
 
-test("skill use counts runs, not stops, per skill and per playbook, and lists the installed skills no run read", () => {
+test("skill use counts runs, not stops, per skill, and lists the installed skills no run read", () => {
 	const read = (at: string, session: string, outcome: string, skills: string[], skillFiles?: string[]): Row => ({ ...row(at, session, outcome), session, skills, ...(skillFiles ? { skillFiles } : {}) });
 	const rows = [
-		read("2026-11-17T10:00:00.000Z", "a", "blocked", ["ulw", "kami"], ["ulw/playbooks/feature.md", "kami/references/a.md"]),
-		read("2026-11-17T10:05:00.000Z", "a", "fixed", ["ulw"], ["ulw/playbooks/feature.md"]),
-		read("2026-11-17T11:00:00.000Z", "b", "pass", ["ulw"], ["ulw/playbooks/audit.md"]),
+		read("2026-11-17T10:00:00.000Z", "a", "blocked", ["alpha", "kami"], ["alpha/guides/feature.md", "kami/references/a.md"]),
+		read("2026-11-17T10:05:00.000Z", "a", "fixed", ["alpha"], ["alpha/guides/feature.md"]),
+		read("2026-11-17T11:00:00.000Z", "b", "pass", ["alpha"], ["alpha/guides/audit.md"]),
 		read("2026-11-17T12:00:00.000Z", "c", "pass", []),
 	];
-	expect(skillUseLines(rows, ["kami", "ulw", "verify", "arena"])).toEqual([
+	expect(skillUseLines(rows, ["kami", "alpha", "verify", "arena"])).toEqual([
 		"runs that read each skill (of 3 runs):",
-		"     2  ulw",
+		"     2  alpha",
 		"     1  kami",
-		"runs that read each playbook:",
-		"     1  ulw/playbooks/audit.md",
-		"     1  ulw/playbooks/feature.md",
 		"skills with zero reads (2): verify, arena",
 	]);
-	expect(skillUseLines([], ["verify"])).toEqual(["runs that read each skill (of 0 runs):", "  none", "runs that read each playbook:", "  none", "skills with zero reads (1): verify"]);
+	expect(skillUseLines([], ["verify"])).toEqual(["runs that read each skill (of 0 runs):", "  none", "skills with zero reads (1): verify"]);
 });
 
 interface ToolCall {
@@ -65,19 +62,19 @@ function sessions(): { root: string; workers: string } {
 	const slug = join(root, "-repo");
 	const workers = join(slug, "2026-11-19T01-00-00_abc");
 	mkdirSync(workers, { recursive: true });
-	writeFileSync(join(slug, "2026-11-19T01-00-00_abc.jsonl"), `${assistant(call("read", { path: "skill://ulw" }), call("read", { path: "skill://typescript-best-practices" }))}\n`);
-	writeFileSync(join(workers, "changes.jsonl"), `${assistant(call("read", { path: "skill://ulw" }))}\n`);
+	writeFileSync(join(slug, "2026-11-19T01-00-00_abc.jsonl"), `${assistant(call("read", { path: "skill://alpha" }), call("read", { path: "skill://beta" }))}\n`);
+	writeFileSync(join(workers, "changes.jsonl"), `${assistant(call("read", { path: "skill://alpha" }))}\n`);
 	writeFileSync(
 		join(workers, "InputBoundary.jsonl"),
 		[
 			assistant(call("read", { path: "skill://pbt" }), call("bash", { command: "cat ~/.omp/agent/skills/pbt/SKILL.md" })),
 			"{not json",
 			injection("typescript", "tests"),
-			assistant(call("read", { path: "skill://pbt/references/x.md" }), call("read", { path: "skill://typescript-best-practices" })),
+			assistant(call("read", { path: "skill://pbt/references/x.md" }), call("read", { path: "skill://beta" })),
 			injection("typescript"),
 		].join("\n"),
 	);
-	writeFileSync(join(workers, "Other.jsonl"), `${assistant(call("read", { path: "skill://bombadil" }), call("read", { path: "src/a.ts" }))}\n${injection("typescript")}\n`);
+	writeFileSync(join(workers, "Other.jsonl"), `${assistant(call("read", { path: "skill://gamma" }), call("read", { path: "src/a.ts" }))}\n${injection("typescript")}\n`);
 	writeFileSync(join(workers, "NoMessages.jsonl"), `${injection("tests")}\n`);
 	return { root, workers };
 }
@@ -87,18 +84,17 @@ test("worker use counts each worker once per skill and rule, and skips main sess
 	try {
 		const uses = workerUses(7, root);
 		expect(uses.map(use => use.file.split("/").pop())).toEqual(["InputBoundary.jsonl", "Other.jsonl"]);
-		expect(uses.map(use => use.skills)).toEqual([["pbt", "typescript-best-practices"], ["bombadil"]]);
+		expect(uses.map(use => use.skills)).toEqual([["beta", "pbt"], ["gamma"]]);
 		expect(uses.map(use => use.rules)).toEqual([["tests", "typescript"], ["typescript"]]);
 		expect(workerUseLines(uses)).toEqual([
 			"workers scanned: 2",
 			"workers that read each skill:",
-			"     1  bombadil",
+			"     1  beta",
+			"     1  gamma",
 			"     1  pbt",
-			"     1  typescript-best-practices",
 			"workers that got each injected rule:",
 			"     2  typescript",
 			"     1  tests",
-			"workers that read typescript-best-practices: 1",
 		]);
 	} finally {
 		rmSync(root, { recursive: true, force: true });
@@ -114,7 +110,7 @@ test("worker use skips workers last modified before the window and lists none fo
 		expect(workerUses(2, root, now).map(use => use.file.split("/").pop())).toEqual(["InputBoundary.jsonl"]);
 		expect(workerUses(5, root, now)).toHaveLength(2);
 		expect(workerUses(7, join(root, "missing"))).toEqual([]);
-		expect(workerUseLines([])).toEqual(["workers scanned: 0", "workers that read each skill:", "  none", "workers that got each injected rule:", "  none", "workers that read typescript-best-practices: 0"]);
+		expect(workerUseLines([])).toEqual(["workers scanned: 0", "workers that read each skill:", "  none", "workers that got each injected rule:", "  none"]);
 	} finally {
 		rmSync(root, { recursive: true, force: true });
 	}

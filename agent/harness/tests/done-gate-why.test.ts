@@ -1,4 +1,4 @@
-import { describe, expect, test } from "bun:test";
+import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { join } from "node:path";
 import { parseRow, render, summarize } from "../gate-stats";
 import { edit, fixture, outcomes, rows, session, useGateFixtures } from "./done-gate-fixture";
@@ -22,6 +22,20 @@ async function editedRun(fx: Fixture, content: string, options: { cwd?: string }
 }
 
 describe("done gate: accepted why comments are shown at an allowed stop", () => {
+	beforeEach(() => {
+		process.env.DONE_GATE_NO_COMMENTS = "1";
+	});
+	afterEach(() => {
+		delete process.env.DONE_GATE_NO_COMMENTS;
+	});
+
+	test("without DONE_GATE_NO_COMMENTS=1, plain comments are allowed without blocking", async () => {
+		delete process.env.DONE_GATE_NO_COMMENTS;
+		const fx = fixture(undefined);
+		const s = await editedRun(fx, `${EXCUSE}export const a = 2;\n`);
+		expect(await s.stop()).toBeUndefined();
+	}, 30_000);
+
 	test("the user is notified once with file:line and text under a heading, and the row carries the list", async () => {
 		const fx = fixture(undefined);
 		const s = await editedRun(fx, `${WHY}export const a = 2;\n`);

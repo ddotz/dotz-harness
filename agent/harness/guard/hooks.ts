@@ -480,7 +480,9 @@ export function registerGuardHooks(pi: HostApi): void {
 				const problem = limits ? budgetProblem(limits, workers, est) : undefined;
 				debug({ phase: "budget", workers, est, problem, haveLimits: Boolean(limits) });
 				for (const item of taskItems) {
-					const fable = limits ? deepBudgetProblem(limits, typeof item.agent === "string" ? item.agent : "task", typeof item.model === "string" ? item.model : undefined) : undefined;
+					const agent = typeof item.agent === "string" ? item.agent : "task";
+					const model = typeof item.model === "string" ? item.model : effortSetupOfAgent(agent).roleSelector;
+					const fable = limits ? deepBudgetProblem(limits, agent, model) : undefined;
 					if (fable) return deny("fable-block", fable);
 				}
 				if (problem)

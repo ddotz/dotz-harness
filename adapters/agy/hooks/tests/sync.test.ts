@@ -40,26 +40,25 @@ beforeEach(() => {
 
 	writeFile(srcRepo, "agent/AGENTS.md", "# Core\n- rule 1\n");
 	writeFile(srcRepo, "agent/RULES.md", "# Rules\n- worker rule\n");
-	writeFile(srcRepo, "agent/rules/routines.md", "---\nalwaysApply: true\n---\nRoutes\n");
 	writeFile(
 		srcRepo,
 		"agent/rules/typescript.md",
-		'---\ndescription: "TS"\ncondition: ".*"\nscope: "tool:edit(*.ts), tool:write(*.ts), tool:edit(*.tsx), tool:write(*.tsx)"\ninterruptMode: "never"\nrepeatMode: "once"\n---\nUse bun.\nExamples of each pattern: `skill://typescript-best-practices/references/patterns.md`.\n',
+		'---\ndescription: "TS"\ncondition: ".*"\nscope: "tool:edit(*.ts), tool:write(*.ts), tool:edit(*.tsx), tool:write(*.tsx)"\ninterruptMode: "never"\nrepeatMode: "once"\n---\nUse bun.\n',
 	);
 	writeFile(
 		srcRepo,
 		"agent/rules/tests.md",
-		'---\ndescription: "Tests"\ncondition: ".*"\nscope: "tool:edit(*.test.*), tool:write(*.test.*)"\ninterruptMode: "never"\nrepeatMode: "once"\n---\nProcedure: `skill://tdd`. Property tests only on request: `skill://pbt`.\n',
+		'---\ndescription: "Tests"\ncondition: ".*"\nscope: "tool:edit(*.test.*), tool:write(*.test.*)"\ninterruptMode: "never"\nrepeatMode: "once"\n---\nNever weaken assertions.\n',
 	);
 	writeFile(
 		srcRepo,
-		"agent/agents/comment-sicko.md",
-		'---\nname: comment-sicko\ndescription: Read-only reviewer. The main session spawns it from skill://no-comments before review or ship. It reports kill and MUST KILL flags and never edits.\ntools: read, grep, glob\nmodel: "@task"\n---\nBody read `skill://why` and apply it to that symbol.\n',
+		"agent/agents/reviewer.md",
+		'---\nname: reviewer\ndescription: Read-only code reviewer.\ntools: read, grep, glob\nmodel: "@task"\n---\nReview body.\n',
 	);
 	writeFile(
 		srcRepo,
-		"agent/agents/deep-reviewer.md",
-		'---\nname: deep-reviewer\ndescription: Deep judge.\nmodel: "@plan"\n---\nJudge body.\n',
+		"agent/agents/worker.md",
+		'---\nname: worker\ndescription: General worker.\nmodel: "@plan"\n---\nWorker body.\n',
 	);
 	writeFile(
 		srcRepo,
@@ -94,16 +93,16 @@ describe("syncPlugin", () => {
 
 		const tsRule = readFileSync(join(dstPlugin, "rules/typescript.md"), "utf8");
 		expect(tsRule).toContain('trigger: glob\nglobs: "**/*.ts, **/*.tsx"');
-		expect(tsRule).toContain("~/.gemini/config/plugins/harness-foundation/skills/typescript-best-practices/references/patterns.md");
+		expect(tsRule).toContain("Use bun.");
 
 		const testRule = readFileSync(join(dstPlugin, "rules/tests.md"), "utf8");
-		expect(testRule).toContain("Procedure: skill `tdd`. Property tests only on request: skill `pbt`.");
+		expect(testRule).toContain("Never weaken assertions.");
 
-		const sicko = readFileSync(join(dstPlugin, "agents/comment-sicko.md"), "utf8");
-		expect(sicko).toContain("subagent: true\nmainAgent: false\ntools: [read_file]");
-		expect(sicko).toContain("apply the `why` skill to that symbol");
-		const deep = readFileSync(join(dstPlugin, "agents/deep-reviewer.md"), "utf8");
-		expect(deep).toContain("tools: [read_file, run_command, manage_task]");
+		const reviewer = readFileSync(join(dstPlugin, "agents/reviewer.md"), "utf8");
+		expect(reviewer).toContain("subagent: true\nmainAgent: false\ntools: [read_file]");
+		expect(reviewer).toContain("Review body.");
+		const worker = readFileSync(join(dstPlugin, "agents/worker.md"), "utf8");
+		expect(worker).toContain("tools: [read_file, edit_file, write_file, run_command, manage_task, search_web]");
 
 		// Second run on same HEAD is a fast no-op
 		const second = syncPlugin({ sourceRepo: srcRepo, pluginRoot: dstPlugin, pluginData });
@@ -145,5 +144,19 @@ describe("syncPlugin", () => {
 		writeFile(pluginData, "sync-state.json", JSON.stringify({ version: 1, commit: "old", syncedAt: "", coreRuleHashes: { "home/AGENTS.md": "x" }, driftedCoreFiles: ["home/AGENTS.md"] }));
 		expect(syncPlugin({ sourceRepo: srcRepo, pluginRoot: dstPlugin, pluginData }).driftedCoreFiles).toEqual([]);
 		expect(syncPlugin({ sourceRepo: srcRepo, pluginRoot: dstPlugin, pluginData }).skipped).toBe(true);
+	});
+
+	test("handles zero bundled skills and zero agents cleanly and prunes stale synced copies", () => {
+		syncPlugin({ sourceRepo: srcRepo, pluginRoot: dstPlugin, pluginData });
+		rmSync(join(srcRepo, "agent/skills"), { recursive: true, force: true });
+		rmSync(join(srcRepo, "agent/agents"), { recursive: true, force: true });
+		commitAll("remove bundled skills and agents");
+
+		const res = syncPlugin({ sourceRepo: srcRepo, pluginRoot: dstPlugin, pluginData });
+		expect(res.skipped).toBe(false);
+		expect(existsSync(join(dstPlugin, "skills/how"))).toBe(false);
+		expect(existsSync(join(dstPlugin, "skills/harness-ctl/SKILL.md"))).toBe(true);
+		expect(existsSync(join(dstPlugin, "agents/reviewer.md"))).toBe(false);
+		expect(existsSync(join(dstPlugin, "rules/typescript.md"))).toBe(true);
 	});
 });

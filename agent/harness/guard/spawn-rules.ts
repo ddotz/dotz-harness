@@ -23,14 +23,14 @@ export function fillsFableWindow(model: string): boolean {
 	return FABLE_WINDOW_FAMILIES.some(family => id.includes(family));
 }
 
-/** Refuses a deep-tier spawn (deep-reviewer, or a model that fills the Fable window) when the 7d fable window has under `margin` percent left. */
+/** Refuses a deep-tier spawn (a model that fills the Fable window) when the 7d fable window has under `margin` percent left. */
 export function deepBudgetProblem(
 	limits: readonly { id: string; amount?: { remaining?: number } }[],
-	agent: string | undefined,
+	_agent: string | undefined,
 	model: string | undefined,
 	margin = 10,
 ): string | undefined {
-	const deep = agent === "deep-reviewer" || (model !== undefined && fillsFableWindow(model));
+	const deep = model !== undefined && fillsFableWindow(model);
 	if (!deep) return undefined;
 	const remaining = limits.find(l => FABLE_LIMIT_IDS.has(l.id))?.amount?.remaining;
 	if (typeof remaining !== "number" || remaining >= margin) return undefined;

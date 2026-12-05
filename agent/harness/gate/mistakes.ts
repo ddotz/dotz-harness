@@ -389,7 +389,7 @@ async function refuseUnlessPasses(command: string, cwd: string, deps: ResolveDep
 }
 
 async function refuseCovered(covered: Covered | undefined, cwd: string, deps: ResolveDeps, deadline: AbortSignal): Promise<string | undefined> {
-	const ask = `kind "none" must name the check that already covers this mistake: covered { path, command }, the path of an existing test or lint rule and the command that runs it and exits 0 now. If no check covers it, write one and resolve with its kind (skill://correct).`;
+	const ask = `kind "none" must name the check that already covers this mistake: covered { path, command }, the path of an existing test or lint rule and the command that runs it and exits 0 now. If no check covers it, write one and resolve with its kind.`;
 	if (!covered?.path?.trim()) return `kind "none" has no covered check. ${ask}`;
 	const path = resolve(cwd, covered.path);
 	const link = lstatSync(path, { throwIfNoEntry: false });
@@ -409,7 +409,7 @@ async function refuseNone(check: Check, source: MistakeSource, cwd: string, deps
 	const reason = check.reason?.trim() ?? "";
 	const words = new Set(reason.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? []).size;
 	if (reason.length < MIN_UNENCODED_REASON || words < MIN_UNENCODED_WORDS) {
-		return `kind "none" needs a reason of at least ${MIN_UNENCODED_REASON} characters and ${MIN_UNENCODED_WORDS} distinct words saying why no type, lint rule or test can catch this class (got ${reason.length} characters, ${words} distinct words). Encode it instead if you can; skill://correct shows how.`;
+		return `kind "none" needs a reason of at least ${MIN_UNENCODED_REASON} characters and ${MIN_UNENCODED_WORDS} distinct words saying why no type, lint rule or test can catch this class (got ${reason.length} characters, ${words} distinct words). Encode it instead if you can as a type, lint rule, or regression test.`;
 	}
 	return source === "user" ? undefined : await refuseCovered(check.covered, cwd, deps, deadline);
 }
@@ -718,7 +718,7 @@ export interface MistakeHostDeps {
 }
 
 const TOOL_DESCRIPTION =
-	"Record and close mistake obligations. A mistake (a user correction, a review or drive finding) blocks finishing only once its class happened twice. action open: text = the mistake, source = user when the user found it, omitted when you or a review found it, repeat = true when the same class happened before (earlier in this session, an earlier session, or the repo's history); the first time, fix this instance only. action resolve: id, cause (one line: why it happened), check { kind: type|lint|test|property|none, path (a file you changed this session that fits the kind, in any git repo you edited), command (required unless none: must exit 0 now, name the path's file, and exit non-zero on the tree as it was when the mistake was opened with only the check file copied over it, by an assertion, not a load error; for a check in another repo begin with cd into it; a lint rule under .omp/lint/ may use the rule kit or ast-grep), reason (kind none only, at least 30 characters and 6 distinct words), covered (kind none only, required unless the mistake came from the user: { path, command } of an existing test or lint rule that covers it and the command that exits 0 now; for a user-reported mistake none is only a proposal the user accepts with /gate-ok) }. action list: show the session's obligations. Fix the class in the project repo, strongest first: architecture, types, lint (skill://correct), test, docs last; never add a harness gate or guard stage."
+	"Record and close mistake obligations. A mistake (a user correction, a review or drive finding) blocks finishing only once its class happened twice (when DONE_GATE_MISTAKES=1). action open: text = the mistake, source = user when the user found it, omitted when you or a review found it, repeat = true when the same class happened before (earlier in this session, an earlier session, or the repo's history); the first time, fix this instance only. action resolve: id, cause (one line: why it happened), check { kind: type|lint|test|property|none, path (a file you changed this session that fits the kind, in any git repo you edited), command (required unless none: must exit 0 now, name the path's file, and exit non-zero on the tree as it was when the mistake was opened with only the check file copied over it, by an assertion, not a load error; for a check in another repo begin with cd into it; a lint rule under .omp/lint/ may use the rule kit or ast-grep), reason (kind none only, at least 30 characters and 6 distinct words), covered (kind none only, required unless the mistake came from the user: { path, command } of an existing test or lint rule that covers it and the command that exits 0 now; for a user-reported mistake none is only a proposal the user accepts with /gate-ok) }. action list: show the session's obligations. Fix the class in the project repo, strongest first: architecture, types, lint rule with a test, test, docs last; never add a harness gate or guard stage."
 
 function reply(text: string, isError = false): ToolResult {
 	return { content: [{ type: "text", text }], isError };

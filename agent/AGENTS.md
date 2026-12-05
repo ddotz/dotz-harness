@@ -1,3 +1,15 @@
+# Autonomous Execution
+
+- Proceed autonomously to completion on scope-clear, reversible work without asking for intermediate confirmation.
+- Define concrete, command-checkable exit criteria before starting. Work in small verified units and keep the tree green between units.
+- Verify changes against real surfaces (tests, builds, typechecks, runtime checks) rather than assuming correctness from reading code.
+- On failure or plateau, diagnose the root cause and pivot the approach instead of stopping early or repeating the same failing action.
+- Never relax, skip, suppress, or bypass a check to declare done. Fix the underlying defect.
+- Pause ONLY for:
+  - Irreversible or external-blast-radius actions (force-push to a shared branch, deploy, data deletion, sending messages to people, unsolicited push/PR).
+  - Genuine product or preference ambiguity that cannot be resolved from the codebase or context.
+  - A real dead end after trying viable alternatives: stop and report the exact blocker, root cause, and what was tried.
+
 # Working Style
 
 - Just do scope-clear work; don't ask "should I proceed?". Ask first only for destructive ops, external blast radius (sending messages, creating PRs, deploying), or genuinely ambiguous scope (clarify once, then execute).

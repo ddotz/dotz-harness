@@ -6,7 +6,7 @@ import { commandHead, shellSegments } from "./shell.ts";
 
 const BUN_ONLY = "bun 전용 규칙: npm/pnpm/yarn 설치 대신 `bun install` / `bun add`(전역은 `bun add -g`)를 쓰세요.";
 const NO_CHROME = "Chrome.app 실행 금지 규칙: Kaku 터미널에서 Chrome이 반복 크래시합니다. 웹 페이지는 aside CLI(aside-browser 스킬)를 쓰세요.";
-const BOMBADIL_CHROME = "Bombadil은 CHROME이 없으면 /Applications/Google Chrome.app을 띄웁니다(Kaku에서 크래시). 같은 명령 앞에 CHROME=\"$(ls -d ~/Library/Caches/ms-playwright/chromium-*/chrome-mac-arm64 | tail -1)/Google Chrome for Testing.app/Contents/MacOS/Google Chrome for Testing\"를 붙이고 --headless로 실행하세요(skill://bombadil Setup 참고).";
+const BOMBADIL_CHROME = "Bombadil은 CHROME이 없으면 /Applications/Google Chrome.app을 띄웁니다(Kaku에서 크래시). 같은 명령 앞에 CHROME=\"$(ls -d ~/Library/Caches/ms-playwright/chromium-*/chrome-mac-arm64 | tail -1)/Google Chrome for Testing.app/Contents/MacOS/Google Chrome for Testing\"를 붙이고 --headless로 실행하세요.";
 
 /** Which machine rules a host turned on in `<harnessDir()>/machine-rules.json`. */
 export interface MachineRules {

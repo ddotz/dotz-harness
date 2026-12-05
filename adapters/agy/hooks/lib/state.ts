@@ -10,7 +10,6 @@ export interface ConversationState extends HostGateState {
 	version: 2;
 	conversationId: string;
 	skillsRead: string[];
-	nudgedUlw: boolean;
 	repeat: RepeatRow;
 	failures: {
 		history: BashOutcome[];
@@ -40,7 +39,6 @@ export function emptyState(conversationId: string): ConversationState {
 		version: 2,
 		conversationId,
 		skillsRead: [],
-		nudgedUlw: false,
 		repeat: { calls: [], blocked: 0, seen: Date.now() },
 		failures: { history: [], blocked: false, told: false },
 		pendingFeedback: [],

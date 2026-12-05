@@ -138,7 +138,7 @@ describe("PreToolUse guards", () => {
 		expect(poll.decision).toBe("deny");
 	});
 
-	test("enforces L1 whole-suite refusal, injects concise worker.md footer, and skips browser/image-generator", () => {
+	test("enforces L1 whole-suite refusal, injects concise budget footer, and skips browser/image-generator", () => {
 		const wholeSuite = runHookScript("pre-tool-use.ts", {
 			conversationId: "c6",
 			cwd: repoDir,
@@ -159,7 +159,7 @@ describe("PreToolUse guards", () => {
 		expect(good.decision).toBe("allow");
 		const overwrite = good.overwrite as { Prompt?: string };
 		expect(overwrite?.Prompt).toContain("[orchestrator-guard]");
-		expect(overwrite?.Prompt).toContain("skill://ulw/worker.md");
+		expect(overwrite?.Prompt).not.toContain("worker.md");
 		expect(overwrite?.Prompt).not.toContain(repoDir);
 
 		const browser = runHookScript("pre-tool-use.ts", {
@@ -228,7 +228,7 @@ describe("PreToolUse guards", () => {
 });
 
 describe("Real-time feedback + Stop Done-Gate end-to-end", () => {
-	test("enforces escape/forms edit feedback, verification floor, reply checks, and allows markdown", () => {
+	test("enforces always-on anti-cheat suppressions, verification floor, opt-in style toggles, and allows markdown", () => {
 		const conv = "c-e2e";
 		const appPath = join(repoDir, "app.ts");
 
@@ -241,8 +241,7 @@ describe("Real-time feedback + Stop Done-Gate end-to-end", () => {
 			toolCall: { id: "e1", name: "edit_file", args: { Path: appPath } },
 		});
 
-		// Introduce disallowed comment + net new `any`
-		writeFileSync(appPath, "export function add(a: any, b: number): number {\n\t// adds two numbers\n\treturn a + b;\n}\n", "utf8");
+		writeFileSync(appPath, "export function add(a: any, b: number): number {\n\t// @ts-ignore bypass check\n\t// plain comment\n\treturn a + b;\n}\n", "utf8");
 
 		runHookScript("post-tool-use.ts", {
 			conversationId: conv,
@@ -250,14 +249,13 @@ describe("Real-time feedback + Stop Done-Gate end-to-end", () => {
 			toolCall: { id: "e1", name: "edit_file", args: { Path: appPath } },
 		});
 
-		// PreInvocation drains real-time feedback without ULW nudge on a single-file LIGHT edit (D4)
 		const preInv = runHookScript("pre-invocation.ts", { conversationId: conv, cwd: repoDir });
 		const steps = preInv.injectSteps as Array<{ systemMessage: { systemMessage: string } }>;
 		expect(Array.isArray(steps)).toBe(true);
 		expect(steps[0].systemMessage.systemMessage).toContain("done-gate edit feedback");
-		expect(steps[0].systemMessage.systemMessage).not.toContain("has not read the `ulw` skill");
+		expect(steps[0].systemMessage.systemMessage).toContain("Suppression refused");
+		expect(steps[0].systemMessage.systemMessage).not.toContain("New comment refused");
 
-		// Stop refuses due to comment + `any`
 		const transcript1 = writeTranscript("함수를 수정해줘", "## 수정 완료\n\n**완료**했습니다.\n\n| 항목 | 결과 |\n|---|---|\n| add | 통과 |");
 		const stop1 = runHookScript("stop.ts", {
 			conversationId: conv,
@@ -267,18 +265,30 @@ describe("Real-time feedback + Stop Done-Gate end-to-end", () => {
 			terminationReason: "NO_TOOL_CALL",
 		});
 		expect(stop1.decision).toBe("continue");
-		expect(String(stop1.reason)).toContain("New comment refused");
+		expect(String(stop1.reason)).toContain("Suppression refused");
 		expect(String(stop1.reason)).toContain("app.ts:2");
+		expect(String(stop1.reason)).not.toContain("New comment refused");
 
-		// Fix comment & `any` cleanly, but do not run verification yet
-		writeFileSync(appPath, "export function add(a: number, b: number): number {\n\treturn a + b + 0;\n}\n", "utf8");
+		writeFileSync(appPath, "export function add(a: any, b: number): number {\n\t// plain comment\n\treturn a + b + 0;\n}\n", "utf8");
 		runHookScript("post-tool-use.ts", {
 			conversationId: conv,
 			cwd: repoDir,
 			toolCall: { id: "e2", name: "edit_file", args: { Path: appPath } },
 		});
+		const stopOptIn = runHookScript(
+			"stop.ts",
+			{
+				conversationId: conv,
+				workspacePaths: [repoDir],
+				cwd: repoDir,
+				transcriptPath: transcript1,
+				terminationReason: "NO_TOOL_CALL",
+			},
+			{ DONE_GATE_NO_COMMENTS: "1", DONE_GATE_STRICT_FORMS: "1" },
+		);
+		expect(stopOptIn.decision).toBe("continue");
+		expect(String(stopOptIn.reason)).toContain("New comment refused");
 
-		// Stop refuses once for self-verification floor
 		const stopFloor = runHookScript("stop.ts", {
 			conversationId: conv,
 			workspacePaths: [repoDir],
@@ -333,11 +343,11 @@ describe("Real-time feedback + Stop Done-Gate end-to-end", () => {
 		expect(sSecond.decision).toBeUndefined();
 	});
 
-	test("nudges ulw only after editing more than three source files (D4)", () => {
-		const conv = "c-ulw-d4";
+	test("does not inject methodology skill nudges even after editing more than three source files", () => {
+		const conv = "c-no-nudge";
 		runHookScript("session-start.ts", { conversationId: conv, workspacePaths: [repoDir], cwd: repoDir });
 
-		for (let i = 1; i <= 3; i++) {
+		for (let i = 1; i <= 4; i++) {
 			const file = join(repoDir, `f${i}.ts`);
 			writeFileSync(file, `export const v${i} = ${i};\n`, "utf8");
 			runHookScript("post-tool-use.ts", {
@@ -346,20 +356,8 @@ describe("Real-time feedback + Stop Done-Gate end-to-end", () => {
 				toolCall: { id: `w${i}`, name: "write_file", args: { Path: file } },
 			});
 		}
-		const afterThree = runHookScript("pre-invocation.ts", { conversationId: conv, cwd: repoDir });
-		expect(afterThree.injectSteps).toBeUndefined();
-
-		const fourth = join(repoDir, "f4.ts");
-		writeFileSync(fourth, "export const v4 = 4;\n", "utf8");
-		runHookScript("post-tool-use.ts", {
-			conversationId: conv,
-			cwd: repoDir,
-			toolCall: { id: "w4", name: "write_file", args: { Path: fourth } },
-		});
 		const afterFour = runHookScript("pre-invocation.ts", { conversationId: conv, cwd: repoDir });
-		const steps = afterFour.injectSteps as Array<{ systemMessage: { systemMessage: string } }>;
-		expect(Array.isArray(steps)).toBe(true);
-		expect(steps[0].systemMessage.systemMessage).toContain("ulw");
+		expect(afterFour.injectSteps).toBeUndefined();
 	});
 
 	test("ignores external commits in untouched repos while still checking files written by this session's shell", () => {
@@ -367,7 +365,7 @@ describe("Real-time feedback + Stop Done-Gate end-to-end", () => {
 		runHookScript("session-start.ts", { conversationId: conv, workspacePaths: [repoDir], cwd: repoDir });
 
 		const externalFile = join(repoDir, "other.ts");
-		writeFileSync(externalFile, "export function sub(a: any, b: number): number {\n\t// external comment\n\treturn a - b;\n}\n", "utf8");
+		writeFileSync(externalFile, "export function sub(a: number, b: number): number {\n\t// @ts-ignore external\n\treturn a - b;\n}\n", "utf8");
 		execFileSync("git", ["-C", repoDir, "add", "other.ts"], { stdio: "ignore" });
 		execFileSync("git", ["-C", repoDir, "commit", "-q", "-m", "external session commit"], { stdio: "ignore" });
 
@@ -377,7 +375,7 @@ describe("Real-time feedback + Stop Done-Gate end-to-end", () => {
 
 		const shellCall = { conversationId: conv, cwd: repoDir, toolCall: { id: "sh1", name: "run_command", args: { CommandLine: "cat > shell-out.ts" } } };
 		runHookScript("pre-tool-use.ts", shellCall);
-		writeFileSync(join(repoDir, "shell-out.ts"), "export const x: any = 1;\n", "utf8");
+		writeFileSync(join(repoDir, "shell-out.ts"), "// @ts-ignore shell\nexport const x = 1;\n", "utf8");
 		runHookScript("post-tool-use.ts", shellCall);
 		const stopOwnShell = runHookScript("stop.ts", stopArgs);
 		expect(stopOwnShell.decision).toBe("continue");
@@ -413,7 +411,7 @@ describe("Real-time feedback + Stop Done-Gate end-to-end", () => {
 		const appPath = join(repoDir, "app.ts");
 		runHookScript("session-start.ts", { conversationId: conv, workspacePaths: [repoDir], cwd: repoDir });
 		runHookScript("pre-tool-use.ts", { conversationId: conv, cwd: repoDir, toolCall: { id: "e1", name: "edit_file", args: { Path: appPath } } });
-		writeFileSync(appPath, "export function add(a: number, b: number): number {\n\t// adds two numbers\n\treturn a + b;\n}\n", "utf8");
+		writeFileSync(appPath, "export function add(a: number, b: number): number {\n\t// @ts-ignore adds two numbers\n\treturn a + b;\n}\n", "utf8");
 		const transcript = writeTranscript("함수를 수정해줘", "수정했습니다.");
 		const stop = () => runHookScript("stop.ts", { conversationId: conv, workspacePaths: [repoDir], cwd: repoDir, transcriptPath: transcript, terminationReason: "NO_TOOL_CALL" });
 		expect(stop().decision).toBe("continue");
@@ -487,7 +485,7 @@ describe("State and dotz sessions", () => {
 		const appPath = join(repoDir, "app.ts");
 		runHookScript("session-start.ts", { conversationId: conv, workspacePaths: [repoDir], cwd: repoDir });
 		runHookScript("pre-tool-use.ts", { conversationId: conv, cwd: repoDir, toolCall: { id: "e1", name: "edit_file", args: { Path: appPath } } });
-		writeFileSync(appPath, "export function add(a: number, b: number): number {\n\t// adds two numbers\n\treturn a + b;\n}\n", "utf8");
+		writeFileSync(appPath, "export function add(a: number, b: number): number {\n\t// @ts-ignore adds two numbers\n\treturn a + b;\n}\n", "utf8");
 		const input = { conversationId: conv, cwd: repoDir, transcriptPath: writeTranscript("함수를 수정해줘", "수정했습니다."), terminationReason: "NO_TOOL_CALL" };
 		expect(runHookScript("stop.ts", input, { DONE_GATE_DISABLED: "1" })).toEqual({});
 		expect(runHookScript("stop.ts", input).decision).toBe("continue");

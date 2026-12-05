@@ -7,16 +7,16 @@ describe("skillFilesRead: which skill files a call reads", () => {
 	const bash = (command: string) => skillFilesRead("bash", { command });
 
 	test("a skill:// URL keeps its sub-path and drops the read selector", () => {
-		expect(read("skill://ulw/playbooks/feature.md:10-20")).toEqual(["ulw/playbooks/feature.md"]);
-		expect(read("skill://ulw/playbooks/feature.md:raw")).toEqual(["ulw/playbooks/feature.md"]);
-		expect(read("skill://ulw")).toEqual(["ulw"]);
-		expect(read("skill://ulw/")).toEqual(["ulw"]);
-		expect(read("skill://ulw/SKILL.md")).toEqual(["ulw"]);
+		expect(read("skill://alpha/guides/feature.md:10-20")).toEqual(["alpha/guides/feature.md"]);
+		expect(read("skill://alpha/guides/feature.md:raw")).toEqual(["alpha/guides/feature.md"]);
+		expect(read("skill://alpha")).toEqual(["alpha"]);
+		expect(read("skill://alpha/")).toEqual(["alpha"]);
+		expect(read("skill://alpha/SKILL.md")).toEqual(["alpha"]);
 	});
 
 	test("a filesystem path of a skill file names the skill, or the skill and the sub-path", () => {
 		expect(read("~/.omp/agent/skills/principle-x/SKILL.md:1-40")).toEqual(["principle-x"]);
-		expect(read("/Users/me/.omp/agent/skills/ulw/playbooks/audit.md")).toEqual(["ulw/playbooks/audit.md"]);
+		expect(read("/Users/me/.omp/agent/skills/alpha/guides/audit.md")).toEqual(["alpha/guides/audit.md"]);
 		expect(read("agent/skills/kami/references/a.md:1-9")).toEqual(["kami/references/a.md"]);
 		expect(read("agent/skills/principle-x")).toEqual([]);
 		expect(read("agent/myskills/principle-x/SKILL.md")).toEqual([]);
@@ -24,17 +24,17 @@ describe("skillFilesRead: which skill files a call reads", () => {
 	});
 
 	test("a bash command reads a skill file only through a reader of the file", () => {
-		expect(bash("cat skill://ulw/playbooks/feature.md")).toEqual(["ulw/playbooks/feature.md"]);
+		expect(bash("cat skill://alpha/guides/feature.md")).toEqual(["alpha/guides/feature.md"]);
 		expect(bash("bash -c 'head -n 5 ~/.omp/agent/skills/kami/references/a.md'")).toEqual(["kami/references/a.md"]);
 		expect(bash("sed -n 1,9p skill://verify/SKILL.md")).toEqual(["verify"]);
-		expect(bash("curl https://example.com/skills/ulw/playbooks/feature.md")).toEqual([]);
-		expect(bash("echo skill://ulw/playbooks/feature.md")).toEqual([]);
-		expect(skillFilesRead("edit", { path: "skill://ulw/playbooks/feature.md" })).toEqual([]);
+		expect(bash("curl https://example.com/skills/alpha/guides/feature.md")).toEqual([]);
+		expect(bash("echo skill://alpha/guides/feature.md")).toEqual([]);
+		expect(skillFilesRead("edit", { path: "skill://alpha/guides/feature.md" })).toEqual([]);
 	});
 
 	test("skillsRead is the first segment of each reference", () => {
-		expect(skillsRead("read", { path: "skill://ulw/playbooks/feature.md:10-20" })).toEqual(["ulw"]);
-		expect(skillsRead("bash", { command: "cat skill://ulw/playbooks/a.md skill://kami" })).toEqual(["ulw", "kami"]);
+		expect(skillsRead("read", { path: "skill://alpha/guides/feature.md:10-20" })).toEqual(["alpha"]);
+		expect(skillsRead("bash", { command: "cat skill://alpha/guides/a.md skill://kami" })).toEqual(["alpha", "kami"]);
 	});
 });
 

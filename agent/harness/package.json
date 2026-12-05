@@ -6,8 +6,7 @@
     "lint": "bun run checks/ratchet.ts && bun checks/comments.ts && bun gate/rules.ts ../.. && bun checks/hosts.ts ../..",
     "test": "bun checks/run-tests.ts all",
     "test:fast": "bun checks/run-tests.ts fast",
-    "test:statechart": "cd ../skills/statechart/scripts && bun install --frozen-lockfile && TMPDIR=$(realpath ${TMPDIR:-/tmp}) node --disable-warning=ExperimentalWarning --test test/*.test.ts",
-    "check": "bun run typecheck && bun run lint && bun run test && bun run test:statechart"
+    "check": "bun run typecheck && bun run lint && bun run test"
   },
   "devDependencies": {
     "@ast-grep/cli": "^0.51.3",

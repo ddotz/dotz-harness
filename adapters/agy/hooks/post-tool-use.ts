@@ -4,7 +4,6 @@ import { addSkillRead, loadConversationState, queueFeedback, saveConversationSta
 import { classifyTool, commandOf, extractSkillReads, isNonEvidenceAgyTool, targetPathOf, toOmpToolCall } from "./lib/tool-map.ts";
 import { acceptedTextAt } from "../../../agent/harness/gate/accepted-gate.ts";
 import { inDotz } from "../../../agent/harness/gate/host.ts";
-import { isSourceFile } from "../../../agent/harness/gate/session.ts";
 import { baseRef } from "../../../agent/harness/gate/snapshot.ts";
 import { realStages, runStages } from "../../../agent/harness/gate/stages.ts";
 import { FAILURE_HISTORY, FAILURE_NO_NEXT } from "../../../agent/harness/guard/failures.ts";
@@ -12,30 +11,7 @@ import { failureStreak } from "../../../agent/harness/guard/loops.ts";
 import { repeatArgsDigest } from "../../../agent/harness/guard/repeat.ts";
 import { baselineTextAt, ensureBaseline, findGitRoot, recordShellWrites, recordToolCall, repoRelativePath } from "../../../agent/harness/hosts/session.ts";
 
-const ULW_SOURCE_FILES = 3;
 const NON_EVIDENCE_CALL = { tool: "read", input: {} };
-const NON_WRITING_SUBAGENTS = new Set(["browser", "image-generator", "research", "comment-sicko", "deep-reviewer"]);
-
-const ULW_NUDGE =
-	"done-gate: this session hands source writes to a worker or edits more than three source files, and has not read the `ulw` skill. The router (rules/routines.md) reads `ulw` and the playbook it picks first for HEAVY work: an auth, security, schema, concurrency or external-integration fact, an audit, an unattended or multi-step run, or the keyword `ulw`. Read them now before going on.";
-
-function isWritingWorkerDelegation(kind: string, args: Record<string, unknown>): boolean {
-	if (kind === "subagent") {
-		const typeName = String(args.TypeName ?? args.typeName ?? "").toLowerCase();
-		return typeName.length > 0 && !NON_WRITING_SUBAGENTS.has(typeName);
-	}
-	if (kind === "swarm") {
-		const workspace = String(args.workspace ?? "inherit");
-		return args.action === "add" && (workspace === "share" || workspace === "branch");
-	}
-	return false;
-}
-
-function editedSourceCount(sourceWrites: Record<string, Record<string, number>>): number {
-	let count = 0;
-	for (const files of Object.values(sourceWrites)) count += Object.keys(files).length;
-	return count;
-}
 
 function parseExitCode(errorText: string | undefined): number {
 	if (!errorText?.trim()) return 0;
@@ -106,22 +82,14 @@ await runHook<PostToolUseInput, Record<string, unknown>>("PostToolUse", {}, asyn
 				state.failures.told = false;
 			} else if (!state.failures.told) {
 				state.failures.told = true;
-				queueFeedback(state, `harness-foundation: ${streak.notice}`);
+				queueFeedback(state, `dotz-core: ${streak.notice}`);
 			}
 		}
 	}
 
-	if (!hasError && !state.nudgedUlw && !inDotz() && !state.skillsRead.includes("ulw") && isWritingWorkerDelegation(kind, args)) {
-		state.nudgedUlw = true;
-		queueFeedback(state, ULW_NUDGE);
-	}
 	if (editedSource) {
 		const { repo, rel } = editedSource;
 		const baseline = state.baselines[repo];
-		if (isSourceFile(rel) && !state.nudgedUlw && !inDotz() && !state.skillsRead.includes("ulw") && editedSourceCount(state.sourceWrites) > ULW_SOURCE_FILES) {
-			state.nudgedUlw = true;
-			queueFeedback(state, ULW_NUDGE);
-		}
 		if (!inDotz()) {
 			const run = await runStages(
 				realStages,

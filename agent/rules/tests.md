@@ -9,5 +9,3 @@ You are writing a test.
 
 - Write a new test only when the user asked for one or the bug has an obvious, cheap, local test target. Prefer no new test over a bad one: a test that mostly tests mocks, encodes implementation details, depends on timing or global state, or needs expensive setup for a small fix.
 - Never change a test to match a wrong implementation, and never weaken an assertion unless the expected behavior changed.
-
-Procedure: `skill://tdd`. Property tests only on request: `skill://pbt`.

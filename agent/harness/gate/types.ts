@@ -27,6 +27,8 @@ export interface EscapeInput {
 	toolEdited?: ReadonlySet<string>;
 	/** Last user-accepted text of a gate file (`.omp/gate.json`, `.omp/lint/**`). Absent or `undefined` result: the base text. */
 	acceptedText?: TextAt;
+	/** Refuse new non-doc, non-why comments when true; defaults to `process.env.DONE_GATE_NO_COMMENTS === "1"`. */
+	noComments?: boolean;
 	/** Aborting it ends the scan: child processes are killed and the call rejects. */
 	signal?: AbortSignal;
 }

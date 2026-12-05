@@ -4,6 +4,7 @@ import { existsSync, mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { MAX_REFUSALS } from "../gate/decision.ts";
+import { openMistake } from "../gate/mistakes.ts";
 import { capturePreEdit, emptyGateState, ensureBaseline, probeShell, recordShellWrites, recordToolCall } from "../hosts/session.ts";
 import type { HostGateState } from "../hosts/session.ts";
 import { judgeStop } from "../hosts/stop.ts";
@@ -24,6 +25,9 @@ afterAll(() => {
 	rmSync(agentHome, { recursive: true, force: true });
 });
 afterEach(() => {
+	delete process.env.DONE_GATE_NO_COMMENTS;
+	delete process.env.DONE_GATE_STRICT_FORMS;
+	delete process.env.DONE_GATE_MISTAKES;
 	for (const root of roots.splice(0)) rmSync(root, { recursive: true, force: true });
 });
 
@@ -54,6 +58,10 @@ async function startSession(gateFile?: object, preSession: Record<string, string
 	return { repo, file, state };
 }
 
+function addSuppressions(session: Session, count: number): void {
+	writeFileSync(session.file, CLEAN + Array.from({ length: count }, (_, index) => `// @ts-ignore suppress ${index}\n`).join(""));
+}
+
 function addComments(session: Session, count: number): void {
 	writeFileSync(session.file, CLEAN + Array.from({ length: count }, (_, index) => `// unfinished branch ${index}\n`).join(""));
 }
@@ -79,35 +87,69 @@ function writeSource(session: Session): void {
 	recordToolCall(session.state, { tool: "edit", input: { path: session.file } }, { repo: session.repo, rel: "app.ts" });
 }
 
-describe("a comment added after the baseline", () => {
-	test("is refused with an escape finding that names its file and line", async () => {
+describe("opt-in style toggles vs always-on anti-cheat", () => {
+	test("plain comments are allowed by default and refused when DONE_GATE_NO_COMMENTS=1; suppressions are always refused", async () => {
 		const session = await startSession();
 		addComments(session, 1);
-		const reason = refusalReason(await judge(session, "turn-1"));
+		expect(await judge(session, "turn-1")).toEqual({ kind: "allow" });
+		process.env.DONE_GATE_NO_COMMENTS = "1";
+		const reason = refusalReason(await judge(session, "turn-2"));
 		expect(reason).toContain("New comment refused");
+		expect(reason).toContain("app.ts:4");
+		delete process.env.DONE_GATE_NO_COMMENTS;
+		addSuppressions(session, 1);
+		const suppression = refusalReason(await judge(session, "turn-3"));
+		expect(suppression).toContain("Suppression refused");
+	});
+
+	test("strict forms (any / swallowed errors) are allowed by default and refused when DONE_GATE_STRICT_FORMS=1", async () => {
+		const session = await startSession();
+		writeFileSync(session.file, "export function add(a: any, b: number): number {\n\treturn a + b;\n}\n");
+		expect(await judge(session, "turn-1")).toEqual({ kind: "allow" });
+		process.env.DONE_GATE_STRICT_FORMS = "1";
+		const reason = refusalReason(await judge(session, "turn-2"));
+		expect(reason).toContain("app.ts:1");
+	});
+
+	test("unresolved repeated mistakes do not block by default and block when DONE_GATE_MISTAKES=1", async () => {
+		const session = await startSession();
+		openMistake("hosts-stop-test", { source: "user", text: "repeated mistake", repeat: true });
+		expect(await judge(session, "turn-1")).toEqual({ kind: "allow" });
+		process.env.DONE_GATE_MISTAKES = "1";
+		const reason = refusalReason(await judge(session, "turn-2"));
+		expect(reason).toContain("[mistakes:unresolved]");
+	});
+});
+
+describe("a suppression added after the baseline", () => {
+	test("is refused with an escape finding that names its file and line", async () => {
+		const session = await startSession();
+		addSuppressions(session, 1);
+		const reason = refusalReason(await judge(session, "turn-1"));
+		expect(reason).toContain("Suppression refused");
 		expect(reason).toContain("app.ts:4");
 		expect(session.state.stopState.refusals).toBe(1);
 	});
 
 	test("is refused once; the same findings at the next stop are allowed with a notice that names them", async () => {
 		const session = await startSession();
-		addComments(session, 1);
+		addSuppressions(session, 1);
 		expect((await judge(session, "turn-1")).kind).toBe("refuse");
 		const verdict = await judge(session, "turn-1");
 		if (verdict.kind !== "allow") throw new Error(`expected allow for an unchanged finding, got ${JSON.stringify(verdict)}`);
 		expect(verdict.notice).toContain("app.ts:4");
 		expect(verdict.notice).toContain("already refused");
-		addComments(session, 2);
+		addSuppressions(session, 2);
 		expect((await judge(session, "turn-1")).kind).toBe("refuse");
 	});
 
 	test("a finding that changes every time stops being refused after MAX_REFUSALS refusals in the turn", async () => {
 		const session = await startSession();
 		for (let attempt = 1; attempt <= MAX_REFUSALS; attempt++) {
-			addComments(session, attempt);
+			addSuppressions(session, attempt);
 			expect((await judge(session, "turn-1")).kind).toBe("refuse");
 		}
-		addComments(session, MAX_REFUSALS + 1);
+		addSuppressions(session, MAX_REFUSALS + 1);
 		const verdict = await judge(session, "turn-1");
 		if (verdict.kind !== "allow") throw new Error(`expected allow after ${MAX_REFUSALS} refusals, got ${JSON.stringify(verdict)}`);
 		expect(verdict.notice).toContain("app.ts:4");
@@ -143,23 +185,23 @@ describe("the self-verification floor", () => {
 describe("a repeated code refusal", () => {
 	test("gives a class's guidance on the first refusal of a turn and only its rows after that", async () => {
 		const session = await startSession();
-		addComments(session, 1);
+		addSuppressions(session, 1);
 		const first = refusalReason(await judge(session, "turn-1"));
-		addComments(session, 2);
+		addSuppressions(session, 2);
 		const second = refusalReason(await judge(session, "turn-1"));
-		expect(first).toContain("New comment refused.");
-		expect(second).not.toContain("New comment refused.");
+		expect(first).toContain("Suppression refused.");
+		expect(second).not.toContain("Suppression refused.");
 		expect(second).toContain("app.ts:5");
 		expect(second.length).toBeLessThan(first.length);
-		addComments(session, 3);
-		expect(refusalReason(await judge(session, "turn-2"))).toContain("New comment refused.");
+		addSuppressions(session, 3);
+		expect(refusalReason(await judge(session, "turn-2"))).toContain("Suppression refused.");
 	});
 });
 
 describe("a waiver", () => {
 	test("allows one stop that would be refused and is consumed", async () => {
 		const session = await startSession();
-		addComments(session, 1);
+		addSuppressions(session, 1);
 		session.state.waiver = { reason: "user said so", at: Date.now() };
 		expect(await judge(session, "turn-1")).toEqual({ kind: "allow" });
 		expect(session.state.waiver).toBeUndefined();
@@ -170,7 +212,7 @@ describe("a waiver", () => {
 describe("a new turn key", () => {
 	test("keeps the findings refused last, so the same findings in the next turn are allowed with a notice", async () => {
 		const session = await startSession();
-		addComments(session, 1);
+		addSuppressions(session, 1);
 		expect((await judge(session, "turn-1")).kind).toBe("refuse");
 		const verdict = await judge(session, "turn-2");
 		expect(verdict.kind === "allow" && verdict.notice).toContain("app.ts:4");
@@ -197,10 +239,10 @@ describe("a new turn key", () => {
 describe("which files a stop judges", () => {
 	test("a file another process wrote is not judged; one a shell call of this session wrote is", async () => {
 		const session = await startSession();
-		writeFileSync(join(session.repo, "other.ts"), "// written by another session\nexport const other = 1;\n");
+		writeFileSync(join(session.repo, "other.ts"), "// @ts-ignore written by another session\nexport const other = 1;\n");
 		expect((await judge(session, "turn-1")).kind).toBe("allow");
 		expect(await probeShell(session.state, "call-1", AbortSignal.timeout(20_000))).toEqual([]);
-		writeFileSync(join(session.repo, "shell.ts"), "// written by this session's shell call\nexport const shell = 1;\n");
+		writeFileSync(join(session.repo, "shell.ts"), "// @ts-ignore written by this session's shell call\nexport const shell = 1;\n");
 		expect(await recordShellWrites(session.state, "call-1", AbortSignal.timeout(20_000))).toEqual([]);
 		const reason = refusalReason(await judge(session, "turn-2"));
 		expect(reason).toContain("shell.ts:1");
@@ -212,7 +254,7 @@ describe("which files a stop judges", () => {
 		const git = (env: Record<string, string>, ...args: string[]) => execFileSync("git", ["-C", session.repo, ...args], { env: { ...GIT_ENV, ...env }, stdio: "ignore" });
 		const past = { GIT_AUTHOR_DATE: "2020-01-01T00:00:00Z", GIT_COMMITTER_DATE: "2020-01-01T00:00:00Z" };
 		git({}, "checkout", "-q", "-b", "upstream");
-		writeFileSync(join(session.repo, "pulled.ts"), "// written upstream\nexport const pulled = 1;\n");
+		writeFileSync(join(session.repo, "pulled.ts"), "// @ts-ignore written upstream\nexport const pulled = 1;\n");
 		git(past, "add", "-A");
 		git(past, "commit", "-q", "-m", "upstream");
 		git({}, "checkout", "-q", "-");
@@ -222,7 +264,7 @@ describe("which files a stop judges", () => {
 		expect((await judge(session, "turn-1")).kind).toBe("allow");
 
 		expect(await probeShell(session.state, "commit", AbortSignal.timeout(20_000))).toEqual([]);
-		writeFileSync(join(session.repo, "made.ts"), "// written by this session\nexport const made = 1;\n");
+		writeFileSync(join(session.repo, "made.ts"), "// @ts-ignore written by this session\nexport const made = 1;\n");
 		git({}, "add", "-A");
 		git({}, "commit", "-q", "-m", "made");
 		expect(await recordShellWrites(session.state, "commit", AbortSignal.timeout(20_000))).toEqual([]);
@@ -245,16 +287,16 @@ describe("what a shell call did not write", () => {
 		const past = { ...GIT_ENV, GIT_AUTHOR_DATE: "2020-01-01T00:00:00Z", GIT_COMMITTER_DATE: "2020-01-01T00:00:00Z" };
 		const git = (...args: string[]) => execFileSync("git", ["-C", session.repo, ...args], { env: past, stdio: "ignore" });
 		git("checkout", "-q", "-b", "upstream");
-		writeFileSync(join(session.repo, "pulled.ts"), "// written upstream\nexport const pulled = 1;\n");
+		writeFileSync(join(session.repo, "pulled.ts"), "// @ts-ignore written upstream\nexport const pulled = 1;\n");
 		git("add", "pulled.ts");
 		git("commit", "-q", "-m", "upstream");
 		git("checkout", "-q", "-");
 	}
 
 	test("a line an uncommitted file held before the session is not judged when a shell call commits it; a line the call added is", async () => {
-		const session = await startSession(undefined, { "old.ts": `// before the session\n${OLD}` });
+		const session = await startSession(undefined, { "old.ts": `// @ts-ignore before the session\n${OLD}` });
 		await shellCall(session, git => {
-			writeFileSync(join(session.repo, "old.ts"), `// before the session\n${OLD}// from the shell call\n`);
+			writeFileSync(join(session.repo, "old.ts"), `// @ts-ignore before the session\n${OLD}// @ts-ignore from the shell call\n`);
 			git("add", "-A");
 			git("commit", "-q", "-m", "wip");
 		});
@@ -399,16 +441,16 @@ describe("a session dotz started", () => {
 		mark({ DOTZ_LANE: "fix-1", DOTZ_AGY_HOOK: "1" });
 		const session = await startSession();
 		expect((await judge(session, "turn-1", CARD)).kind).toBe("allow");
-		addComments(session, 1);
+		addSuppressions(session, 1);
 		const reason = refusalReason(await judge(session, "turn-2", CARD));
-		expect(reason).toContain("New comment refused");
+		expect(reason).toContain("Suppression refused");
 		expect(reason).not.toContain("[ask:question]");
 	});
 
 	test("an orchestrator or conversation session is not judged at all", async () => {
 		mark({ DOTZ_ORCHESTRATOR: "1", DOTZ_AGY_HOOK: "1" });
 		const session = await startSession();
-		addComments(session, 1);
+		addSuppressions(session, 1);
 		expect(await judge(session, "turn-1", CARD)).toEqual({ kind: "allow" });
 	});
 });

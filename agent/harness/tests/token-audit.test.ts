@@ -125,7 +125,7 @@ test("--lang en writes the summary and the report in English, with the same numb
 	expect(report()).not.toMatch(/[\uAC00-\uD7A3]/);
 });
 
-test("a deep-reviewer worker on the configured Fable deep role at max effort is not flagged", () => {
+test("a worker on the configured Fable deep role at max effort is not flagged", () => {
 	session(workerFile, [level("max", now()), turn(FABLE, now()), turn(FABLE, now())]);
 	const r = audit();
 	expect(r.result.flags).toBe(0);

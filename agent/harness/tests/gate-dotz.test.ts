@@ -10,7 +10,6 @@ afterEach(() => {
 	delete process.env.DOTZ_RUNTIME;
 });
 
-const NUDGE = "has not read skill://ulw";
 const PROMPT = "src/a.ts 의 상수를 고쳐 주세요";
 const PASSING = { checks: [{ name: "check", command: "true", paths: ["src/**"] }] };
 const REPLY = "I changed the constant.\n**Done** and verified.";
@@ -31,7 +30,7 @@ async function boldEnglishReplyToKoreanUserAfterUnroutedEdit(fx: Fixture): Promi
 }
 
 describe("done gate in a dotz session", () => {
-	test("English prose with a bold line stops clean and the first writing worker spawn gets no ulw nudge", async () => {
+	test("English prose with a bold line stops clean", async () => {
 		process.env.DOTZ_RUNTIME = "omp";
 		const fx = fixture(PASSING);
 		const { nudge, stop } = await boldEnglishReplyToKoreanUserAfterUnroutedEdit(fx);
@@ -40,10 +39,10 @@ describe("done gate in a dotz session", () => {
 		expect(rows(fx).at(-1)?.findings).toBeUndefined();
 	}, 30_000);
 
-	test("the same run outside dotz is refused for the reply and gets the nudge", async () => {
+	test("the same run outside dotz is refused for the reply", async () => {
 		const fx = fixture(PASSING);
 		const { nudge, stop } = await boldEnglishReplyToKoreanUserAfterUnroutedEdit(fx);
-		expect(nudge).toContain(NUDGE);
+		expect(nudge).toBeUndefined();
 		expect(stop?.decision).toBe("block");
 		expect(Object.keys(rows(fx)[0].findings ?? {}).some(name => name.startsWith("report:"))).toBe(true);
 	}, 30_000);
@@ -52,7 +51,7 @@ describe("done gate in a dotz session", () => {
 		process.env.DOTZ_RUNTIME = "";
 		const fx = fixture(PASSING);
 		const { nudge, stop } = await boldEnglishReplyToKoreanUserAfterUnroutedEdit(fx);
-		expect(nudge).toContain(NUDGE);
+		expect(nudge).toBeUndefined();
 		expect(stop?.decision).toBe("block");
 	}, 30_000);
 

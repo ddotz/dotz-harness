@@ -1,9 +1,19 @@
-import { describe, expect, test } from "bun:test";
+import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { join } from "node:path";
 import type { EscapeInput, Finding } from "../gate/types.ts";
 import { edit, fixture, registerWith, session, useGateFixtures } from "./done-gate-fixture";
 
 useGateFixtures();
+
+beforeEach(() => {
+	process.env.DONE_GATE_NO_COMMENTS = "1";
+	process.env.DONE_GATE_STRICT_FORMS = "1";
+});
+
+afterEach(() => {
+	delete process.env.DONE_GATE_NO_COMMENTS;
+	delete process.env.DONE_GATE_STRICT_FORMS;
+});
 
 const MOVED = "// Retries twice because the upstream API drops the first request after idle.\nexport function fetchTwice() {\n\treturn 2;\n}\n";
 const HOME = { "src/a.ts": `export const a = 1;\n${MOVED}`, "src/b.ts": "export const b = 1;\n" };
@@ -108,6 +118,17 @@ const PRODUCT = { "src/a.ts": "export const a = 1;\n", "src/a.test.ts": "export 
 const EMPTY_CATCH = "export function f() {\n\ttry {\n\t\tg();\n\t} catch {}\n}\n";
 
 describe("done gate feedback: swallowed errors and any", () => {
+	test("without opt-in toggles, plain comments and strict forms emit no feedback while suppressions still do", async () => {
+		delete process.env.DONE_GATE_NO_COMMENTS;
+		delete process.env.DONE_GATE_STRICT_FORMS;
+		const fx = fixture(undefined, PRODUCT);
+		const s = session(fx);
+		await s.prompt();
+		expect(await s.editFile("src/a.ts", "// plain comment\nexport const a: any = 1;\n")).toBeUndefined();
+		const suppressed = await s.editFile("src/a.ts", "// @ts-ignore\nexport const a: any = 1;\n");
+		expect(suppressed?.additionalContext).toContain("Suppression refused");
+	}, 30_000);
+
 	test("an edit adding an empty catch is told which class it is, with the line", async () => {
 		const fx = fixture(undefined, PRODUCT);
 		const s = session(fx);

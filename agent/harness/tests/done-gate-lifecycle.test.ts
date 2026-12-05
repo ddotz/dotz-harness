@@ -7,7 +7,7 @@ import { MAX_REFUSALS } from "../gate/decision.ts";
 import { appears, commitGate, countCommand, dies, edit, fixture, outcomes, pidFile, pidOf, put, refusedFor, releaseCheck, rows, runs, session, shimGit, sibling, useGateFixtures, waitForFile } from "./done-gate-fixture";
 import type { Fixture, Session } from "./done-gate-fixture";
 
-useGateFixtures();
+useGateFixtures({ noComments: true, mistakes: true });
 
 const realNow = Date.now;
 afterEach(() => {

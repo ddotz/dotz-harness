@@ -251,14 +251,14 @@ describe("done gate: how a session is followed", () => {
 		const fx = fixture({ checks: [] });
 		const s = session(fx);
 		await s.prompt();
-		await s.call("read", { path: "skill://ulw" });
+		await s.call("read", { path: "skill://alpha" });
 		await s.call("read", { path: "skill://kami/references/a.md:1-20" });
 		await s.call("bash", { command: "cat skill://verify" });
 		edit(fx, "src/a.ts", "export const a = 2;\n");
 		await s.stop();
 		await s.call("read", { path: "src/a.ts" });
 		await s.stop();
-		expect(rows(fx).map(row => row.skills)).toEqual([["ulw", "kami", "verify"], []]);
+		expect(rows(fx).map(row => row.skills)).toEqual([["alpha", "kami", "verify"], []]);
 		expect(rows(fx).map(row => row.skillFiles)).toEqual([["kami/references/a.md"], undefined]);
 	}, 30_000);
 
@@ -717,10 +717,10 @@ describe("done gate: snapshots and runs", () => {
 describe("gate-stats", () => {
 	const row = (at: string, session: string, outcome: Record<string, string>, changed = 1, skills: string[] = [], delegated = false): Row => ({ at: `2026-11-16T${at}:00.000Z`, session, cwd: "/w", repos: Object.keys(outcome), changed, skills, outcome, ...(delegated ? { delegated } : {}) });
 
-	test("summarize: outcomes, first-try pass rate, blocked then fixed, unsatisfied, repos without a gate, ulw share", () => {
+	test("summarize: outcomes, first-try pass rate, blocked then fixed, unsatisfied, repos without a gate", () => {
 		const summary = summarize([
 			row("01:00", "s1", { "/r": "blocked" }, 4),
-			row("01:05", "s1", { "/r": "fixed" }, 4, ["ulw", "verify"]),
+			row("01:05", "s1", { "/r": "fixed" }, 4, ["alpha", "verify"]),
 			row("02:00", "s2", { "/r": "pass" }, 1, [], true),
 			row("03:00", "s3", { "/r": "clean" }, 0),
 			row("04:00", "s4", { "/r": "blocked" }),
@@ -735,12 +735,11 @@ describe("gate-stats", () => {
 			row("07:10", "s7", { "/r": "pass" }),
 		]);
 		expect(summary.counts).toMatchObject({ clean: 1, pass: 2, blocked: 6, running: 1, fixed: 1, unsatisfied: 1, "no-gate": 2, error: 0 });
-		expect(summary).toMatchObject({ rows: 14, runs: 8, withChanges: 5, firstTryPass: 2, blockedRuns: 3, blockedThenFixed: 1, neverFinished: 1, unsatisfied: 1, heavyRuns: 2, readUlw: 1 });
+		expect(summary).toMatchObject({ rows: 14, runs: 8, withChanges: 5, firstTryPass: 2, blockedRuns: 3, blockedThenFixed: 1, neverFinished: 1, unsatisfied: 1 });
 		expect(summary.noGate).toEqual({ "/x": 2 });
 		const text = render(summary, 7);
 		expect(text).toContain("first-try pass rate:  2/5 (40%)");
 		expect(text).toContain("blocked then fixed:   1/3 (33%) of the refused runs; 1 never finished");
-		expect(text).toContain("read skill://ulw, over HEAVY runs only (more than 3 files changed or a writing worker spawned): 1/2 (50%)");
 		expect(text).toContain("     2  /x");
 	});
 

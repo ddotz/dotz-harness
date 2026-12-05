@@ -91,19 +91,20 @@ export function registerDoneGate(pi: Api, stages?: Stages): DoneGate {
 }
 
 /**
- * The done gate: a main session cannot finish while the lines it added carry a new comment, a suppression, a skipped test or a
- * weakened gate, while the repo's rules or declared checks fail, while required evidence is missing, or while a recorded mistake
- * has no check. A run starts with an agent loop that does not continue one (a prompt, a /mistake or advisor turn; not a steering
- * message, the continuation after a refused stop, or the wake after background jobs): it baselines the cwd repo and every repo the
- * session has seen, and any other repo a run touches is baselined at first sight. The lines a session added are measured against
- * the text each file held at the run's base point. Every edit gets the same findings back at once. Starting omp with
- * DONE_GATE_DISABLED=1 in its environment registers nothing: the switch for the user, out of reach of the session's agent.
- * Markdown the terminal shows raw (bold, a # heading, a table) never refuses a stop: the assistant text renderer draws a finished
- * reply without it outside fenced code. A reply in another
- * script than the user's last prompt (`report:language`), and the last reply of a run that was refused for work, whose
- * message answered the gate and not the user (`report:after-refusal`), are refused once per run. A reply that is exactly
- * `ok`, `-` or `[later]` (the dotz protocol answers) passes the reply stages. In a dotz session (`DOTZ_RUNTIME` set and not
- * empty) the gate skips the whole `report` stage, the markdown stripping and the skill://ulw reminder; every other stage stays.
+ * The done gate: a main session cannot finish while the lines it added carry a suppression, a skipped test or a
+ * weakened gate (and new comments when DONE_GATE_NO_COMMENTS=1, strict forms when DONE_GATE_STRICT_FORMS=1), while the repo's
+ * rules or declared checks fail, while required evidence is missing, or while a recorded mistake has no check (when
+ * DONE_GATE_MISTAKES=1). A run starts with an agent loop that does not continue one (a prompt, a /mistake or advisor turn;
+ * not a steering message, the continuation after a refused stop, or the wake after background jobs): it baselines the cwd repo
+ * and every repo the session has seen, and any other repo a run touches is baselined at first sight. The lines a session added
+ * are measured against the text each file held at the run's base point. Every edit gets the same findings back at once. Starting
+ * omp with DONE_GATE_DISABLED=1 in its environment registers nothing: the switch for the user, out of reach of the session's
+ * agent. Markdown the terminal shows raw (bold, a # heading, a table) never refuses a stop: the assistant text renderer draws a
+ * finished reply without it outside fenced code. A reply in another script than the user's last prompt (`report:language`), and
+ * the last reply of a run that was refused for work, whose message answered the gate and not the user (`report:after-refusal`),
+ * are refused once per run. A reply that is exactly `ok`, `-` or `[later]` (the dotz protocol answers) passes the reply stages.
+ * In a dotz session (`DOTZ_RUNTIME` set and not empty) the gate skips the whole `report` stage and the markdown stripping;
+ * every other stage stays.
  */
 export default function doneGate(pi: Api): void {
 	if (process.env.DONE_GATE_DISABLED === "1") return;

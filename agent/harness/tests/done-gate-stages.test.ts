@@ -1,4 +1,4 @@
-import { describe, expect, test } from "bun:test";
+import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { harnessDir } from "../agent-home.ts";
@@ -15,6 +15,17 @@ import type { Fixture, Session } from "./done-gate-fixture";
 
 useGateFixtures();
 
+beforeEach(() => {
+	process.env.DONE_GATE_NO_COMMENTS = "1";
+	process.env.DONE_GATE_MISTAKES = "1";
+});
+
+afterEach(() => {
+	delete process.env.DONE_GATE_NO_COMMENTS;
+	delete process.env.DONE_GATE_MISTAKES;
+	delete process.env.DONE_GATE_STRICT_FORMS;
+});
+
 const EXCUSE = "// workaround for the broken parser\n";
 const BANNED = 'export const a = legacyFetch("https://example.com");\n';
 
@@ -29,6 +40,25 @@ const finding = (extra: Partial<Finding> = {}): Finding => ({ stage: "escape", c
 const neverSettles = <T>(): Promise<T> => Promise.withResolvers<T>().promise;
 
 describe("done gate stages: what a stop refuses for", () => {
+	test("without opt-in toggles, plain comments, strict forms, and mistakes pass while suppressions still block", async () => {
+		delete process.env.DONE_GATE_NO_COMMENTS;
+		delete process.env.DONE_GATE_STRICT_FORMS;
+		delete process.env.DONE_GATE_MISTAKES;
+		const fx = fixture(undefined);
+		const s = session(fx);
+		await s.prompt();
+		await s.tool("mistake", { action: "open", text: "repeated mistake", repeat: true });
+		await s.call("edit", { path: join(fx.root, "src/a.ts") });
+		edit(fx, "src/a.ts", `${EXCUSE}export const a: any = 2;\n`);
+		expect(await s.stop()).toBeUndefined();
+		await s.prompt();
+		await s.call("edit", { path: join(fx.root, "src/a.ts") });
+		edit(fx, "src/a.ts", "// @ts-ignore\nexport const a: any = 2;\n");
+		const refused = await s.stop();
+		expect(refused?.decision).toBe("block");
+		expect(refused?.reason).toContain("Suppression refused");
+	}, 30_000);
+
 	test("an added excuse comment in a repo without a gate file refuses the stop with the comment guidance; removing it allows the stop", async () => {
 		const fx = fixture(undefined);
 		const s = session(fx);

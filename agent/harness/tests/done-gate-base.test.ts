@@ -9,7 +9,7 @@ import { movesBase, movesHistory } from "../gate/tool-paths.ts";
 import { NOTHING_FOUND, commitGate, countCommand, fixture, git, put, rows, runs, session, sibling, useGateFixtures } from "./done-gate-fixture";
 import type { Fixture, Session } from "./done-gate-fixture";
 
-useGateFixtures();
+useGateFixtures({ noComments: true });
 
 interface Seen {
 	repo: string;

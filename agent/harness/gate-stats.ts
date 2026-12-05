@@ -37,12 +37,8 @@ export interface Summary {
 	refusals: Record<string, number>;
 	noGate: Record<string, number>;
 	slots: Record<string, number>;
-	heavyRuns: number;
-	readUlw: number;
 	whyAccepted: number;
 }
-
-const HEAVY_FILES = 3;
 
 export const OUTCOMES = ["clean", "pass", "blocked", "running", "deferred", "fixed", "waived", "user-waived", "unsatisfied", "no-gate", "error"];
 const PRECEDENCE = ["blocked", "running", "error", "unsatisfied", "deferred", "user-waived", "waived", "fixed", "pass", "clean", "no-gate"];
@@ -204,7 +200,7 @@ export function summarize(rows: readonly Row[]): Summary {
 	const { runs, unfinished } = runsOf(rows);
 
 	const userWaived = rows.filter(row => Object.values(row.outcome).includes("user-waived")).length;
-	const summary: Summary = { rows: rows.length, counts, runs: runs.length, withChanges: 0, firstTryPass: 0, blockedRuns: 0, blockedThenFixed: 0, neverFinished: unfinished, unsatisfied: 0, unverified: 0, ungated: 0, userWaived, refusals, noGate: {}, slots: {}, heavyRuns: 0, readUlw: 0, whyAccepted: rows.reduce((sum, row) => sum + (row.why?.length ?? 0), 0) };
+	const summary: Summary = { rows: rows.length, counts, runs: runs.length, withChanges: 0, firstTryPass: 0, blockedRuns: 0, blockedThenFixed: 0, neverFinished: unfinished, unsatisfied: 0, unverified: 0, ungated: 0, userWaived, refusals, noGate: {}, slots: {}, whyAccepted: rows.reduce((sum, row) => sum + (row.why?.length ?? 0), 0) };
 	for (const run of runs) {
 		const last = run[run.length - 1];
 		const first = run.find(row => overall(row) !== "running") ?? run[0];
@@ -213,10 +209,6 @@ export function summarize(rows: readonly Row[]): Summary {
 		if (changes) {
 			summary.withChanges++;
 			if (["pass", "waived"].includes(overall(first))) summary.firstTryPass++;
-		}
-		if (run.some(row => row.changed > HEAVY_FILES || row.delegated === true)) {
-			summary.heavyRuns++;
-			if (run.some(row => row.skills.includes("ulw"))) summary.readUlw++;
 		}
 		if (blocked) {
 			summary.blockedRuns++;
@@ -268,8 +260,6 @@ export function harnessLines(rows: readonly Row[]): string[] {
 	return lines;
 }
 
-const PLAYBOOKS = "ulw/playbooks/";
-
 /** The directory names under `<agent home>/skills` that hold a SKILL.md, sorted. */
 export function installedSkills(): string[] {
 	const root = join(agentHome(), "skills");
@@ -284,21 +274,17 @@ export function installedSkills(): string[] {
 
 const byCount = (counts: Map<string, number>): string[] => [...counts].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).map(([name, count]) => `  ${String(count).padStart(4)}  ${name}`);
 
-/** How many runs read each skill (the rows' `skills`) and each playbook (the `skillFiles` under `ulw/playbooks/`), most first, then the `installed` skills no run read. A run counts a skill once however many of its stops list it. */
+/** How many runs read each skill (the rows' `skills`), most first, then the `installed` skills no run read. A run counts a skill once however many of its stops list it. */
 export function skillUseLines(rows: readonly Row[], installed: readonly string[]): string[] {
 	const { runs } = runsOf(rows);
 	const skills = new Map<string, number>();
-	const playbooks = new Map<string, number>();
 	for (const run of runs) {
 		for (const name of new Set(run.flatMap(row => row.skills))) skills.set(name, (skills.get(name) ?? 0) + 1);
-		for (const ref of new Set(run.flatMap(row => row.skillFiles ?? []).filter(file => file.startsWith(PLAYBOOKS)))) playbooks.set(ref, (playbooks.get(ref) ?? 0) + 1);
 	}
 	const unread = installed.filter(name => !skills.has(name));
 	return [
 		`runs that read each skill (of ${runs.length} runs):`,
 		...(skills.size ? byCount(skills) : ["  none"]),
-		"runs that read each playbook:",
-		...(playbooks.size ? byCount(playbooks) : ["  none"]),
 		`skills with zero reads (${unread.length}): ${unread.join(", ")}`,
 	];
 }
@@ -378,7 +364,7 @@ export function workerUses(days: number, root = join(homedir(), ".omp", "agent",
 	return uses;
 }
 
-/** Per skill and per injected rule the number of workers that read or got it, most first, under the number of workers scanned, and the count of workers that read `typescript-best-practices`. */
+/** Per skill and per injected rule the number of workers that read or got it, most first, under the number of workers scanned. */
 export function workerUseLines(uses: readonly WorkerUse[]): string[] {
 	const skills = new Map<string, number>();
 	const rules = new Map<string, number>();
@@ -392,7 +378,6 @@ export function workerUseLines(uses: readonly WorkerUse[]): string[] {
 		...(skills.size ? byCount(skills) : ["  none"]),
 		"workers that got each injected rule:",
 		...(rules.size ? byCount(rules) : ["  none"]),
-		`workers that read typescript-best-practices: ${skills.get("typescript-best-practices") ?? 0}`,
 	];
 }
 
@@ -408,7 +393,6 @@ export function render(summary: Summary, days: number, skipped = 0, mistakes?: M
 		`  unverified (finished with source changed and nothing run after the last edit): ${summary.unverified}`,
 		`  ungated (finished with source changed in a repo with no gate file, after being asked for one): ${summary.ungated}`,
 		`  let through by /gate-ok (user-waived stops): ${summary.userWaived}`,
-		`  read skill://ulw, over HEAVY runs only (more than ${HEAVY_FILES} files changed or a writing worker spawned): ${share(summary.readUlw, summary.heavyRuns)}`,
 		"",
 		"stops refused, per finding class:",
 	);

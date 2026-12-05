@@ -7,7 +7,7 @@ import type { Stages } from "../gate/stages.ts";
 import { fixture, git, put, registerWith, rows, session, useGateFixtures } from "./done-gate-fixture";
 import type { Fixture, Session } from "./done-gate-fixture";
 
-useGateFixtures();
+useGateFixtures({ noComments: true });
 
 interface Seen {
 	files: string[];

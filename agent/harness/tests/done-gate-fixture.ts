@@ -1,4 +1,4 @@
-import { afterAll, afterEach, beforeAll, expect } from "bun:test";
+import { afterAll, afterEach, beforeAll, beforeEach, expect } from "bun:test";
 import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -94,6 +94,9 @@ export function teardownGateFixtures(): void {
 	for (const file of pidFiles.splice(0)) if (existsSync(file)) killAll(Number(readFileSync(file, "utf8").trim()));
 	for (const base of bases.splice(0)) rmSync(base, { recursive: true, force: true });
 	for (const key of TIMING_ENV) delete process.env[key];
+	delete process.env.DONE_GATE_NO_COMMENTS;
+	delete process.env.DONE_GATE_STRICT_FORMS;
+	delete process.env.DONE_GATE_MISTAKES;
 	delete process.env.DOTZ_RUNTIME;
 	process.env.PATH = PATH;
 }
@@ -114,7 +117,13 @@ export function exitOnSignals(): void {
 
 let isolatedHome: string | undefined;
 
-export function useGateFixtures(): void {
+export interface GateFixtureOptions {
+	noComments?: boolean;
+	strictForms?: boolean;
+	mistakes?: boolean;
+}
+
+export function useGateFixtures(options: GateFixtureOptions = {}): void {
 	beforeAll(() => {
 		exitOnSignals();
 		savedDotz = process.env.DOTZ_RUNTIME;
@@ -126,6 +135,14 @@ export function useGateFixtures(): void {
 		saved.HARNESS_AGENT_HOME = process.env.HARNESS_AGENT_HOME;
 		isolatedHome = mkdtempSync(join(tmpdir(), "gate-home-"));
 		process.env.HARNESS_AGENT_HOME = isolatedHome;
+	});
+	beforeEach(() => {
+		if (options.noComments) process.env.DONE_GATE_NO_COMMENTS = "1";
+		else delete process.env.DONE_GATE_NO_COMMENTS;
+		if (options.strictForms) process.env.DONE_GATE_STRICT_FORMS = "1";
+		else delete process.env.DONE_GATE_STRICT_FORMS;
+		if (options.mistakes) process.env.DONE_GATE_MISTAKES = "1";
+		else delete process.env.DONE_GATE_MISTAKES;
 	});
 	afterAll(() => {
 		if (savedDotz === undefined) delete process.env.DOTZ_RUNTIME;
